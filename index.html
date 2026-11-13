@@ -2235,9 +2235,8 @@ let FOOD_SECTIONS = [
   ]},
   { label: 'Anytime', items: [
     {id:'kbrownie',  name:'Kellogg Bar',  protein:12, cal:180, fiber:7 },
-    {id:'metrxcookie', name:'MET-Rx Big 100', protein:32, cal:410, fiber:2 },
     {id:'calciumd3', name:'Calcium +D3 (2 gummies)', protein:0, cal:15, fiber:0 },
-    {id:'metamucil', name:'Metamucil Sugar-Free Orange Smooth (1 tbsp)', protein:0, cal:30, fiber:6 },
+    {id:'metamucil', name:'Metamucil', protein:0, cal:30, fiber:6 },
   ]},
 ];
 
@@ -2284,7 +2283,6 @@ const FOOD_NUTRIENTS = {
   arofum:    { vitA:0, vitC:0, vitD:37.5, vitE:0, vitK:45, b1:0, b2:0, b3:0, b6:0, folate:0, b12:0, biotin:0, pantothenic:0, calcium:0, iron:0, magnesium:0, phosphorus:0, potassium:0, sodium:0, zinc:0, copper:0, manganese:0, selenium:0, iodine:0 },
   avocado:   { vitA:7, vitC:10, vitD:0, vitE:2, vitK:21, b1:0.07, b2:0.13, b3:1.7, b6:0.2, folate:60, b12:0, biotin:0, pantothenic:1.4, calcium:12, iron:0.5, magnesium:29, phosphorus:52, potassium:487, sodium:7, zinc:0.6, copper:0.2, manganese:0.1, selenium:0, iodine:0 },
   kbrownie:  { vitA:135, vitC:9, vitD:2, vitE:2.25, vitK:0, b1:0.12, b2:0.13, b3:1.6, b6:0.17, folate:40, b12:0.24, biotin:0, pantothenic:0.5, calcium:260, iron:4, magnesium:0, phosphorus:0, potassium:100, sodium:135, zinc:0, copper:0, manganese:0, selenium:0, iodine:0 },
-  metrxcookie: { vitA:225, vitC:15, vitD:0, vitE:0, vitK:0, b1:0.3, b2:0.3, b3:4, b6:0.4, folate:100, b12:0.6, biotin:7.5, pantothenic:1.25, calcium:240, iron:5.3, magnesium:0, phosphorus:200, potassium:420, sodium:320, zinc:2.5, copper:0.25, manganese:0, selenium:0, iodine:35 },
   calciumd3: { vitA:0, vitC:0, vitD:25, vitE:0, vitK:0, b1:0, b2:0, b3:0, b6:0, folate:0, b12:0, biotin:0, pantothenic:0, calcium:500, iron:0, magnesium:0, phosphorus:0, potassium:0, sodium:0, zinc:0, copper:0, manganese:0, selenium:0, iodine:0 },
   naturemademag: { vitA:0, vitC:0, vitD:0, vitE:0, vitK:0, b1:0, b2:0, b3:0, b6:0, folate:0, b12:0, biotin:0, pantothenic:0, calcium:0, iron:0, magnesium:200, phosphorus:0, potassium:0, sodium:0, zinc:0, copper:0, manganese:0, selenium:0, iodine:0 },
   metamucil: { vitA:0, vitC:0, vitD:0, vitE:0, vitK:0, b1:0, b2:0, b3:0, b6:0, folate:0, b12:0, biotin:0, pantothenic:0, calcium:0, iron:0, magnesium:0, phosphorus:0, potassium:60, sodium:10, zinc:0, copper:0, manganese:0, selenium:0, iodine:0 },
@@ -2525,6 +2523,44 @@ function jumpToDateFromPicker(d) {
 
 function monthDayNoteKey(dateObj) {
   return `gw-month-note-${dateObj.getFullYear()}-${dateObj.getMonth()}-${dateObj.getDate()}`;
+}
+
+// ── December 2026 plan (seeded into Month view notes once; your edits are never overwritten) ──
+// "?" = unconfirmed. "TODO" = a to-do, not an event.
+const DEC_2026_PLAN = {
+  1:  ['Providence Toastmasters 12p ?','TODO Look up winter storytelling + improv classes'],
+  2:  ['TODO Email Museum of Flight volunteers','Chess, Issaquah Highlands 6p ?'],
+  3:  ['Board games 6p (Renton)'],
+  4:  ['Philosophy club 7:30p (Seattle)','Open mic, Maple Valley 7:30p ?'],
+  5:  ['Toastmasters 10:10a (Renton)'],
+  7:  ['Improv drop-in 6p (Seattle)'],
+  8:  ['TODO Check NSC public speaking class','Chess, Renton Highlands library 5:30p ?'],
+  9:  ['TODO Check Town Hall + UW lectures','Chess, Issaquah Highlands 6p'],
+  10: ['Board games 6p','TODO Check INCOSE Seattle events'],
+  11: ['Philosophy club 7:30p'],
+  12: ['Friends and Fun outing ?'],
+  13: ['Burien Makerspace open house (date?)'],
+  14: ['Improv drop-in 6p'],
+  15: ['Providence Toastmasters 12p ?','TODO Check AI Tinkerers dates'],
+  16: ['Chess, Issaquah Highlands 6p','AI build night (date?)'],
+  17: ['Board games 6p','TODO Check Science and Astronomy on Tap'],
+  18: ['Philosophy club 7:30p'],
+  19: ['Toastmasters 10:10a','Robotics Society meeting ?'],
+  21: ['Improv drop-in 6p'],
+  22: ['Elliott Bay author event (pick one)'],
+  23: ['Grown-Up Drama Club ? (day?)'],
+  24: ['Christmas Eve'],
+  25: ['Christmas Day'],
+  28: ['Improv drop-in 6p'],
+  31: ["New Year's Eve"],
+};
+function seedDecember2026() {
+  try {
+    Object.entries(DEC_2026_PLAN).forEach(([day, lines]) => {
+      const key = monthDayNoteKey(new Date(2026, 11, +day));
+      if(localStorage.getItem(key) === null) localStorage.setItem(key, lines.join('\n'));
+    });
+  } catch(e) {}
 }
 
 function buildMonthGrid(container, year, month, mini) {
@@ -3976,6 +4012,7 @@ function initApp() {
   loadWheel();
   setDateLabel();
   loadCalendarCollapsed();
+  seedDecember2026();
   buildGutter();
   renderCalendar();
   renderFood();
