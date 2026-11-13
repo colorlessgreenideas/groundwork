@@ -398,6 +398,16 @@ body {
 .month-day.today .month-day-num { color: var(--pro-color); font-weight: 600; }
 .month-day.other-month { border-color: rgba(74,222,128,0.1); }
 .month-day.other-month .month-day-num { color: var(--text3); opacity: 0.35; cursor: default; }
+.month-day-events { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+.month-ev { display: flex; align-items: flex-start; gap: 3px; font-size: 10px; line-height: 1.25; padding: 2px 3px 2px 5px; border-radius: 4px; color: var(--text); background: color-mix(in srgb, var(--evc) 16%, transparent); border: 1px solid color-mix(in srgb, var(--evc) 70%, transparent); font-family: 'DM Sans', sans-serif; }
+.month-ev.unconfirmed { border-style: dashed; }
+.month-ev-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.month-ev-x { flex-shrink: 0; background: none; border: none; color: var(--text3); cursor: pointer; font-size: 12px; line-height: 1; padding: 0 2px; }
+.month-ev-x:hover { color: #ef4444; }
+.month-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 10px; color: var(--text3); font-family: 'DM Mono', monospace; margin-bottom: 8px; }
+.month-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.month-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.month-legend i.dashed { background: transparent; border: 1px dashed var(--text3); }
 .month-day-note {
   flex: 1;
   width: 100%;
@@ -2226,12 +2236,12 @@ let FOOD_SECTIONS = [
     {id:'tuna',      name:'Tuna (2 cans)',               protein:50, cal:150, fiber:0},
     {id:'peanuts',   name:'Planters Peanuts',            protein:7,  cal:160, fiber:2},
     {id:'avocado',   name:'Avocado (1/2)',               protein:2,  cal:120, fiber:5 },
+    {id:'naturemademag', name:'Magnesium', protein:0, cal:20, fiber:0 },
   ]},
   { label: 'Dinner Stack', items: [
     {id:'chicken',   name:'Air Fryer Protein',protein:55, cal:400, fiber:0},
     {id:'centrum',   name:'Centrum Men',                 protein:0,  cal:0,   fiber:0},
     {id:'arofum',    name:'Fish Oil',  protein:0,  cal:0,  fiber:0},
-    {id:'naturemademag', name:'Magnesium Citrate Gummies (2)', protein:0, cal:20, fiber:0 },
   ]},
   { label: 'Anytime', items: [
     {id:'kbrownie',  name:'Kellogg Bar',  protein:12, cal:180, fiber:7 },
@@ -2525,42 +2535,74 @@ function monthDayNoteKey(dateObj) {
   return `gw-month-note-${dateObj.getFullYear()}-${dateObj.getMonth()}-${dateObj.getDate()}`;
 }
 
-// ── December 2026 plan (seeded into Month view notes once; your edits are never overwritten) ──
-// "?" = unconfirmed. "TODO" = a to-do, not an event.
-const DEC_2026_PLAN = {
-  1:  ['Providence Toastmasters 12p ?','TODO Look up winter storytelling + improv classes'],
-  2:  ['TODO Email Museum of Flight volunteers','Chess, Issaquah Highlands 6p ?'],
-  3:  ['Board games 6p (Renton)'],
-  4:  ['Philosophy club 7:30p (Seattle)','Open mic, Maple Valley 7:30p ?'],
-  5:  ['Toastmasters 10:10a (Renton)'],
-  7:  ['Improv drop-in 6p (Seattle)'],
-  8:  ['TODO Check NSC public speaking class','Chess, Renton Highlands library 5:30p ?'],
-  9:  ['TODO Check Town Hall + UW lectures','Chess, Issaquah Highlands 6p'],
-  10: ['Board games 6p','TODO Check INCOSE Seattle events'],
-  11: ['Philosophy club 7:30p'],
-  12: ['Friends and Fun outing ?'],
-  13: ['Burien Makerspace open house (date?)'],
-  14: ['Improv drop-in 6p'],
-  15: ['Providence Toastmasters 12p ?','TODO Check AI Tinkerers dates'],
-  16: ['Chess, Issaquah Highlands 6p','AI build night (date?)'],
-  17: ['Board games 6p','TODO Check Science and Astronomy on Tap'],
-  18: ['Philosophy club 7:30p'],
-  19: ['Toastmasters 10:10a','Robotics Society meeting ?'],
-  21: ['Improv drop-in 6p'],
-  22: ['Elliott Bay author event (pick one)'],
-  23: ['Grown-Up Drama Club ? (day?)'],
-  24: ['Christmas Eve'],
-  25: ['Christmas Day'],
-  28: ['Improv drop-in 6p'],
-  31: ["New Year's Eve"],
+// ── Month-view events (color-coded chips with an x to remove) ──
+// kinds: r = Renton, s = Seattle, o = elsewhere, t = to-do, h = holiday. q = unconfirmed (dashed).
+const EVENT_KINDS = {
+  r: { label:'Renton',    color:'#4ade80' },
+  s: { label:'Seattle',   color:'#60a5fa' },
+  o: { label:'Elsewhere', color:'#fbbf24' },
+  t: { label:'To-do',     color:'#c084fc' },
+  h: { label:'Holiday',   color:'#f472b6' },
 };
-function seedDecember2026() {
+const DEC_2026_PLAN = {
+  1:  [['o','Providence Toastmasters 12p',1],['t','Look up winter storytelling and improv classes']],
+  2:  [['t','Email Museum of Flight volunteers'],['o','Chess, Issaquah Highlands 6p',1]],
+  3:  [['r','Board games 6p']],
+  4:  [['s','Philosophy club 7:30p'],['o','Open mic, Maple Valley 7:30p',1]],
+  5:  [['r','Toastmasters 10:10a']],
+  7:  [['s','Improv drop-in 6p']],
+  8:  [['t','Check NSC public speaking class'],['r','Chess, Renton Highlands library 5:30p',1]],
+  9:  [['t','Check Town Hall and UW lectures'],['o','Chess, Issaquah Highlands 6p']],
+  10: [['r','Board games 6p'],['t','Check INCOSE Seattle events']],
+  11: [['s','Philosophy club 7:30p']],
+  12: [['o','Friends and Fun outing',1]],
+  13: [['o','Burien Makerspace open house (date?)',1]],
+  14: [['s','Improv drop-in 6p']],
+  15: [['o','Providence Toastmasters 12p',1],['t','Check AI Tinkerers dates']],
+  16: [['o','Chess, Issaquah Highlands 6p'],['o','AI build night (date?)',1]],
+  17: [['r','Board games 6p'],['t','Check Science and Astronomy on Tap']],
+  18: [['s','Philosophy club 7:30p']],
+  19: [['r','Toastmasters 10:10a'],['o','Robotics Society meeting',1]],
+  21: [['s','Improv drop-in 6p']],
+  22: [['s','Elliott Bay author event (pick one)']],
+  23: [['o','Grown-Up Drama Club (day?)',1]],
+  24: [['h','Christmas Eve']],
+  25: [['h','Christmas Day']],
+  28: [['s','Improv drop-in 6p']],
+  31: [['h',"New Year's Eve"]],
+};
+let monthEvents = {};
+function monthEventsKey() { return 'gw-month-events-v1'; }
+function evDateKey(d) { return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
+function loadMonthEvents() {
   try {
-    Object.entries(DEC_2026_PLAN).forEach(([day, lines]) => {
-      const key = monthDayNoteKey(new Date(2026, 11, +day));
-      if(localStorage.getItem(key) === null) localStorage.setItem(key, lines.join('\n'));
-    });
+    const raw = localStorage.getItem(monthEventsKey());
+    if(raw) monthEvents = JSON.parse(raw);
+    else if(localStorage.getItem('gw-dec2026-seeded') !== '1') {
+      // first run: seed December 2026, and clear the plain-text notes seeded earlier
+      Object.entries(DEC_2026_PLAN).forEach(([day, items]) => {
+        const d = new Date(2026, 11, +day);
+        monthEvents[evDateKey(d)] = items.map((it, i) => ({ id:`dec${day}-${i}`, kind:it[0], text:it[1], q:!!it[2] }));
+      });
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-dec2026-seeded', '1');
+      for(let day = 1; day <= 31; day++) {
+        const k = monthDayNoteKey(new Date(2026, 11, day));
+        const v = localStorage.getItem(k);
+        const re = /(Toastmasters|Improv|Philosophy|Board games|Chess|Christmas|New Year|Check |Email |Look up|Friends and Fun|Makerspace|AI build|Robotics|Elliott|Drama|Open mic)/;
+        if(v && v.split('\n').every(line => re.test(line))) localStorage.removeItem(k);
+      }
+    }
   } catch(e) {}
+}
+function saveMonthEvents() {
+  try { localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents)); } catch(e) {}
+}
+function removeMonthEvent(dateKey, id) {
+  monthEvents[dateKey] = (monthEvents[dateKey] || []).filter(e => e.id !== id);
+  if(!monthEvents[dateKey].length) delete monthEvents[dateKey];
+  saveMonthEvents();
+  renderCalendar();
 }
 
 function buildMonthGrid(container, year, month, mini) {
@@ -2600,6 +2642,32 @@ function buildMonthGrid(container, year, month, mini) {
       num.onclick = () => jumpToDateFromPicker(cellDate);
       cell.appendChild(num);
 
+      const dk = evDateKey(cellDate);
+      const evs = monthEvents[dk] || [];
+      if(evs.length) {
+        const evWrap = document.createElement('div');
+        evWrap.className = 'month-day-events';
+        evs.forEach(ev => {
+          const kind = EVENT_KINDS[ev.kind] || EVENT_KINDS.o;
+          const chip = document.createElement('div');
+          chip.className = 'month-ev' + (ev.q ? ' unconfirmed' : '');
+          chip.style.setProperty('--evc', kind.color);
+          const label = document.createElement('span');
+          label.className = 'month-ev-text';
+          label.textContent = ev.text;
+          const x = document.createElement('button');
+          x.className = 'month-ev-x';
+          x.type = 'button';
+          x.textContent = '×';
+          x.title = 'Remove from calendar';
+          x.onclick = (e) => { e.stopPropagation(); removeMonthEvent(dk, ev.id); };
+          chip.appendChild(label);
+          chip.appendChild(x);
+          evWrap.appendChild(chip);
+        });
+        cell.appendChild(evWrap);
+      }
+
       const note = document.createElement('textarea');
       note.className = 'month-day-note';
       note.placeholder = '';
@@ -2620,7 +2688,12 @@ function buildMonthGrid(container, year, month, mini) {
 
 function renderMonthView() {
   document.getElementById('cal-nav-label').textContent = `${MONTHS[pickerDate.getMonth()]} ${pickerDate.getFullYear()}`;
-  buildMonthGrid(document.getElementById('month-grid'), pickerDate.getFullYear(), pickerDate.getMonth(), false);
+  const mg = document.getElementById('month-grid');
+  buildMonthGrid(mg, pickerDate.getFullYear(), pickerDate.getMonth(), false);
+  const legend = document.createElement('div');
+  legend.className = 'month-legend';
+  legend.innerHTML = Object.values(EVENT_KINDS).map(k => `<span><i style="background:${k.color}"></i>${k.label}</span>`).join('') + '<span><i class="dashed"></i>Unconfirmed</span>';
+  mg.insertBefore(legend, mg.firstChild);
 }
 
 function renderYearView() {
@@ -4012,7 +4085,7 @@ function initApp() {
   loadWheel();
   setDateLabel();
   loadCalendarCollapsed();
-  seedDecember2026();
+  loadMonthEvents();
   buildGutter();
   renderCalendar();
   renderFood();
@@ -4513,6 +4586,23 @@ function loadFoodSections() {
   try {
     const s = localStorage.getItem(foodSectionsKey());
     if(s) FOOD_SECTIONS = JSON.parse(s);
+    // one-time cleanup (2026-11-12): drop MET-Rx, shorten Metamucil, move Magnesium to Midday
+    if(localStorage.getItem('gw-food-migr-1112') !== '1') {
+      FOOD_SECTIONS.forEach(sec => { sec.items = sec.items.filter(i => i.id !== 'metrxcookie'); });
+      let mag = null;
+      FOOD_SECTIONS.forEach(sec => {
+        const idx = sec.items.findIndex(i => i.id === 'naturemademag');
+        if(idx >= 0) mag = sec.items.splice(idx, 1)[0];
+        sec.items.forEach(i => { if(i.id === 'metamucil') i.name = 'Metamucil'; });
+      });
+      if(mag) {
+        mag.name = 'Magnesium';
+        const mid = FOOD_SECTIONS.find(sec => sec.label === 'Midday Stack');
+        (mid || FOOD_SECTIONS[0]).items.push(mag);
+      }
+      if(s) saveFoodSections();
+      localStorage.setItem('gw-food-migr-1112', '1');
+    }
   } catch(e) {}
 }
 
