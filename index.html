@@ -408,6 +408,19 @@ body {
 .month-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .month-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .month-legend i.dashed { background: transparent; border: 1px dashed var(--text3); }
+.ev-modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; padding: 16px; }
+.ev-modal-backdrop.open { display: flex; }
+.ev-modal { position: relative; width: min(440px, 100%); max-height: 85vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--evc); border-radius: 12px; padding: 20px 22px; color: var(--text); font-family: 'DM Sans', sans-serif; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+.ev-modal h3 { margin: 6px 0 2px; font-size: 18px; font-weight: 600; }
+.ev-modal-kind { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--evc); font-family: 'DM Mono', monospace; }
+.ev-modal-date { font-size: 12px; color: var(--text3); font-family: 'DM Mono', monospace; margin-bottom: 10px; }
+.ev-modal p { font-size: 13px; line-height: 1.55; color: var(--text2); margin: 0 0 10px; }
+.ev-modal-warn { color: #fbbf24 !important; font-size: 12px !important; }
+.ev-modal-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ev-modal-links a { display: inline-block; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--evc); color: var(--text); text-decoration: none; font-size: 12px; background: color-mix(in srgb, var(--evc) 16%, transparent); }
+.ev-modal-links a:hover { background: color-mix(in srgb, var(--evc) 30%, transparent); }
+.ev-modal-close { position: absolute; top: 8px; right: 12px; background: none; border: none; color: var(--text3); font-size: 22px; cursor: pointer; line-height: 1; }
+.ev-modal-close:hover { color: var(--text); }
 .month-day-note {
   flex: 1;
   width: 100%;
@@ -2545,32 +2558,90 @@ const EVENT_KINDS = {
   h: { label:'Holiday',   color:'#f472b6' },
 };
 const DEC_2026_PLAN = {
-  1:  [['o','Providence Toastmasters 12p',1],['t','Look up winter storytelling and improv classes']],
+  1:  [['r','Providence Toastmasters 12p',1],['t','Look up winter storytelling and improv classes']],
   2:  [['t','Email Museum of Flight volunteers'],['o','Chess, Issaquah Highlands 6p',1]],
   3:  [['r','Board games 6p']],
-  4:  [['s','Philosophy club 7:30p'],['o','Open mic, Maple Valley 7:30p',1]],
+  4:  [['s','Philosophy club 7:30p'],['r','Open mic, Maple Valley 7:30p',1]],
   5:  [['r','Toastmasters 10:10a']],
   7:  [['s','Improv drop-in 6p']],
   8:  [['t','Check NSC public speaking class'],['r','Chess, Renton Highlands library 5:30p',1]],
   9:  [['t','Check Town Hall and UW lectures'],['o','Chess, Issaquah Highlands 6p']],
   10: [['r','Board games 6p'],['t','Check INCOSE Seattle events']],
   11: [['s','Philosophy club 7:30p']],
-  12: [['o','Friends and Fun outing',1]],
+  12: [['r','Friends and Fun outing',1]],
   13: [['o','Burien Makerspace open house (date?)',1]],
   14: [['s','Improv drop-in 6p']],
-  15: [['o','Providence Toastmasters 12p',1],['t','Check AI Tinkerers dates']],
-  16: [['o','Chess, Issaquah Highlands 6p'],['o','AI build night (date?)',1]],
+  15: [['r','Providence Toastmasters 12p',1],['t','Check AI Tinkerers dates']],
+  16: [['o','Chess, Issaquah Highlands 6p'],['s','AI build night (date?)',1]],
   17: [['r','Board games 6p'],['t','Check Science and Astronomy on Tap']],
   18: [['s','Philosophy club 7:30p']],
-  19: [['r','Toastmasters 10:10a'],['o','Robotics Society meeting',1]],
+  19: [['r','Toastmasters 10:10a'],['r','Robotics Society meeting',1]],
   21: [['s','Improv drop-in 6p']],
   22: [['s','Elliott Bay author event (pick one)']],
-  23: [['o','Grown-Up Drama Club (day?)',1]],
+  23: [['s','Grown-Up Drama Club (day?)',1]],
   24: [['h','Christmas Eve']],
   25: [['h','Christmas Day']],
   28: [['s','Improv drop-in 6p']],
   31: [['h',"New Year's Eve"]],
 };
+// ── Activity info shown in the click-through modal ──
+// Links are pages found while researching; "closest" means no dedicated site was found.
+const EVENT_INFO = [
+  { re:/providence toastmasters/i, title:'Providence Toastmasters', desc:'A Toastmasters club that meets on lunch hours (listed as 1st and 3rd Tuesdays, noon to 1). Members give short prepared speeches and impromptu "table topics", with feedback from the group. Confirm whether it meets in person and is open to guests.', url:'https://www.toastmasters.org/Find-a-Club/07535652-providence-toastmasters', label:'Toastmasters club page' },
+  { re:/^toastmasters/i, title:'Spotlight Toastmasters (South King County)', desc:'A friendly, open-to-anyone public speaking club. Guests can sit in for free. Meetings mix prepared speeches, impromptu speaking and evaluations, a low-pressure way to practice putting thoughts into words.', url:'https://www.toastmasters.org/Find-a-Club/00654507-spotlight-toastmasters', label:'Club page' },
+  { re:/philosophy club/i, title:'Seattle Philosophy Club', desc:'A Meetup group that holds open discussions on philosophical questions. Good for practicing explaining abstract ideas to strangers in plain words.', url:'https://www.meetup.com/seattle-philosophy-club/', label:'Meetup group' },
+  { re:/board games/i, title:'Board game night (Renton)', desc:'A casual evening of tabletop games with other adults. The game gives everyone something to talk about. I did not pin down the exact host group, so check Meetup for the current Renton listing.', url:'https://www.meetup.com/find/us--wa--renton/', label:'Meetup, Renton (closest)' },
+  { re:/improv drop-in/i, title:'Improv drop-in (Jet City Improv)', desc:'Beginner-friendly improv in Seattle where a facilitator guides the games. Built around talking with strangers and thinking on your feet, which fits practicing speaking without overthinking.', url:'https://www.jetcityimprov.org/classes.html', label:'Jet City Improv' },
+  { re:/chess, issaquah/i, title:'Chess, Issaquah Highlands', desc:'A chess club that meets in Issaquah Highlands. You sit across from one person with a built-in activity and room to chat. Confirm the day and time before going.', url:'https://nwchess.com/clubs/issaquah.html', label:'NW Chess club listing' },
+  { re:/chess, renton/i, title:'Chess Club, Renton Highlands Library', desc:'A chess club at the Renton Highlands branch of the King County Library System, listed as a way to meet new people. I did not find the day, so the date here is a placeholder.', url:'https://www.burbio.com/states/Washington/Renton/renton-highlands-library/Chess-Club-293794674', label:'Library listing' },
+  { re:/open mic/i, title:'Open mic, Maple Valley Creative Arts Center', desc:'An open mic that welcomes music, poetry, comedy and magic. You can watch first. The schedule has changed over the years, so call or check before going.', url:'https://www.covingtonreporter.com/life/maple-valley-creative-arts-center-to-hold-open-mic-thursday/', label:'News article (closest)' },
+  { re:/friends and fun/i, title:'Friends and Fun outing', desc:'A Renton-area social group outing. There was no specific event yet, so look at the group calendar and pick one.', url:'https://www.meetup.com/find/us--wa--renton/', label:'Meetup, Renton (closest)' },
+  { re:/makerspace/i, title:'Burien Makerspace open house', desc:'A monthly open house where curious people tour the space and members hang out. The listing I found was from 2024, so confirm it is still running and get the December date.', url:'https://www.discoverburien.org/makerspace-classes/2024/7/makerspace-open-house', label:'Discover Burien' },
+  { re:/ai build night/i, title:'AI build night', desc:'A generic slot for Seattle AI hack nights and build nights, where people work on projects side by side and demo them. Look for a December date.', url:'https://seattle.aitinkerers.org/', label:'AI Tinkerers Seattle' },
+  { re:/robotics society/i, title:'Seattle Robotics Society meeting', desc:'A long-running club of robot builders and hobbyists with regular meetings and talks. Check the site for the current meeting format and location.', url:'https://www.seattlerobotics.org/', label:'Seattle Robotics Society' },
+  { re:/elliott bay/i, title:'Elliott Bay Book Company author event', desc:'The Capitol Hill bookstore hosts near-daily author readings and conversations, mostly free. Pick one on a night that suits you and ask a question in the Q&A.', url:'https://www.elliottbaybook.com/events', label:'Event calendar' },
+  { re:/drama club/i, title:'Grown-Up Drama Club (UHeights Center)', desc:'A class that combines improv, personal storytelling and drama games, pitched as building confidence and public speaking. I do not know its weekday, so check the site.', url:'https://www.uheightscenter.org/upcoming-events/grown-up-drama-club', label:'UHeights Center' },
+  { re:/storytelling and improv classes/i, title:'Winter storytelling and improv classes', desc:'To-do: look up winter session classes. Jet City Improv runs beginner improv, and UHeights Center has live storytelling classes.', url:'https://www.jetcityimprov.org/classes.html', label:'Jet City Improv classes' },
+  { re:/museum of flight/i, title:'Museum of Flight volunteers', desc:'To-do: email the volunteer office. The museum has a docent program where volunteers talk with visitors about the exhibits, a steady way to practice explaining things to people.', url:'https://www.museumofflight.org/about/volunteer-opportunities', label:'Volunteer opportunities' },
+  { re:/nsc public speaking/i, title:'NSC public speaking class', desc:'To-do: check whether North Seattle College offers an introductory public speaking course next term, and the schedule and cost.', url:'https://northseattle.edu/', label:'North Seattle College' },
+  { re:/town hall and uw/i, title:'Town Hall Seattle and UW public lectures', desc:'To-do: browse upcoming talks. Town Hall hosts talks and conversations in Seattle, and UW runs free public lectures. Good low-pressure rooms full of people.', url:'https://townhallseattle.org/', label:'Town Hall Seattle', url2:'https://www.washington.edu/lectures/events/', label2:'UW public lectures' },
+  { re:/incose/i, title:'INCOSE Seattle events', desc:'To-do: check the Seattle metro chapter calendar for December meetings. A professional crowd where your systems engineering background is the conversation starter.', url:'https://seattle.incose.org/', label:'INCOSE Seattle Metro Chapter' },
+  { re:/ai tinkerers/i, title:'AI Tinkerers Seattle', desc:'To-do: check dates. An in-person community of AI builders that hosts demo nights and hack sessions.', url:'https://seattle.aitinkerers.org/', label:'AI Tinkerers Seattle' },
+  { re:/astronomy on tap/i, title:'Astronomy on Tap Seattle', desc:'To-do: check dates. Free, accessible science talks in a bar setting, usually with games and prizes.', url:'https://nwscience.org/calendar/?mc_id=26', label:'NW Science calendar' },
+  { re:/christmas|new year/i, title:'Holiday', desc:'Holiday. Nothing scheduled.', url:null },
+];
+function infoForEvent(text) { return EVENT_INFO.find(i => i.re.test(text)) || null; }
+
+function openEventModal(ev, dateKey) {
+  const info = infoForEvent(ev.text);
+  const kind = EVENT_KINDS[ev.kind] || EVENT_KINDS.o;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dateLabel = new Date(y, m, d).toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
+  let box = document.getElementById('event-info-modal');
+  if(!box) {
+    box = document.createElement('div');
+    box.id = 'event-info-modal';
+    box.className = 'ev-modal-backdrop';
+    box.addEventListener('click', e => { if(e.target === box) box.classList.remove('open'); });
+    document.addEventListener('keydown', e => { if(e.key === 'Escape') box.classList.remove('open'); });
+    document.body.appendChild(box);
+  }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const links = info && info.url ? `<div class="ev-modal-links"><a href="${info.url}" target="_blank" rel="noopener noreferrer">${esc(info.label || 'Website')} ↗</a>${info.url2 ? `<a href="${info.url2}" target="_blank" rel="noopener noreferrer">${esc(info.label2)} ↗</a>` : ''}</div>` : '';
+  box.innerHTML = `
+    <div class="ev-modal" style="--evc:${kind.color}">
+      <button class="ev-modal-close" type="button" aria-label="Close">×</button>
+      <div class="ev-modal-kind">${kind.label}${ev.q ? ' · unconfirmed' : ''}</div>
+      <h3>${esc(info ? info.title : ev.text)}</h3>
+      <div class="ev-modal-date">${dateLabel}</div>
+      <p>${esc(info ? info.desc : 'No description saved for this item.')}</p>
+      ${ev.q ? '<p class="ev-modal-warn">Not confirmed yet. Check the day and time before you go.</p>' : ''}
+      ${links}
+    </div>`;
+  box.querySelector('.ev-modal-close').onclick = () => box.classList.remove('open');
+  box.classList.add('open');
+}
+
 let monthEvents = {};
 function monthEventsKey() { return 'gw-month-events-v1'; }
 function evDateKey(d) { return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
@@ -2578,6 +2649,14 @@ function loadMonthEvents() {
   try {
     const raw = localStorage.getItem(monthEventsKey());
     if(raw) monthEvents = JSON.parse(raw);
+    if(raw && localStorage.getItem('gw-kind-fix-1113') !== '1') {
+      Object.entries(DEC_2026_PLAN).forEach(([day, items]) => {
+        const list = monthEvents[evDateKey(new Date(2026, 11, +day))] || [];
+        items.forEach((it, i) => { const ev = list.find(e => e.id === `dec${day}-${i}`); if(ev) ev.kind = it[0]; });
+      });
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-kind-fix-1113', '1');
+    }
     else if(localStorage.getItem('gw-dec2026-seeded') !== '1') {
       // first run: seed December 2026, and clear the plain-text notes seeded earlier
       Object.entries(DEC_2026_PLAN).forEach(([day, items]) => {
@@ -2586,6 +2665,7 @@ function loadMonthEvents() {
       });
       localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
       localStorage.setItem('gw-dec2026-seeded', '1');
+      localStorage.setItem('gw-kind-fix-1113', '1');
       for(let day = 1; day <= 31; day++) {
         const k = monthDayNoteKey(new Date(2026, 11, day));
         const v = localStorage.getItem(k);
@@ -2661,6 +2741,8 @@ function buildMonthGrid(container, year, month, mini) {
           x.textContent = '×';
           x.title = 'Remove from calendar';
           x.onclick = (e) => { e.stopPropagation(); removeMonthEvent(dk, ev.id); };
+          chip.style.cursor = 'pointer';
+          chip.onclick = () => openEventModal(ev, dk);
           chip.appendChild(label);
           chip.appendChild(x);
           evWrap.appendChild(chip);
