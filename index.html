@@ -2232,7 +2232,6 @@ let schedule = JSON.parse(JSON.stringify(ALL_DAYS));
 // When a task is marked done, matching block IDs are hidden on that day's calendar
 const TASK_BLOCK_MAP = {
   't-work':    ['work'],
-  't-hw':      ['hw'],
   't-exer':    ['exer'],
   't-yard':    ['yard'],
 };
@@ -2454,7 +2453,6 @@ function updateProgress() {
     't-work':  20,
     't-exer':  12,
     't-yard':  10,
-    't-hw':    10,
     't-psu':    8,
     't-clean':3,
   };
@@ -3099,7 +3097,6 @@ const TASK_COLORS = {
 // blockId matches calendar block ids; shown only when that block exists on the day
 const ALL_TASK_DEFS = [
   { id:'t-work', name:'Work (8 hrs)',       sub:'7a – 3:30p',           color:'work',  blockId:'work' },
-  { id:'t-hw',   name:'JHU Homework',       sub:'2 hrs',                color:'hw',    blockId:null   },
   { id:'t-psu',  name:'PSU D.Eng',          sub:'research / coursework',color:'hw',    blockId:null   },
   { id:'t-exer', name:'Exercise',           sub:'2 hrs',                color:'exer',  blockId:'exer' },
   { id:'t-yard', name:'Yard Work',          sub:'4 hrs',                color:'yard',  blockId:'yard' },
@@ -3107,12 +3104,12 @@ const ALL_TASK_DEFS = [
 ];
 
 // Tasks that always show regardless of calendar (not calendar-linked)
-const STATIC_TASK_IDS = new Set(['t-hw','t-psu','t-clean']);
+const STATIC_TASK_IDS = new Set(['t-psu','t-clean']);
 
 // Group task defs by section label
 const TASK_SECTION_MAP = [
   { label:'Work',     ids:['t-work'] },
-  { label:'Learning', ids:['t-hw','t-psu'] },
+  { label:'Learning', ids:['t-psu'] },
   { label:'Fitness',  ids:['t-exer','t-yard'] },
   { label:'House',    ids:['t-clean'] },
 ];
@@ -4304,7 +4301,7 @@ function renderReviewStats() {
   }));
 
   // Points
-  const TASK_WEIGHTS = { 't-work':20,'t-exer':12,'t-yard':10,'t-hw':10,'t-psu':8,'t-clean':3 };
+  const TASK_WEIGHTS = { 't-work':20,'t-exer':12,'t-yard':10,'t-psu':8,'t-clean':3 };
   const FOOD_WEIGHTS = { premier1:6,tuna:6,chicken:6,peanuts:2,arofum:2,banana:2,carrots:2,centrum:2,coffee:1 };
   let earnedPts = 0, totalPts = 0;
   const todayCalIdx = jsToCalIdx(new Date().getDay());
