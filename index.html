@@ -2248,11 +2248,11 @@ let FOOD_SECTIONS = [
     {id:'tuna',      name:'Tuna (2 cans)',               protein:50, cal:150, fiber:0},
     {id:'avocado',   name:'Avocado (1/2)',               protein:2,  cal:120, fiber:5 },
     {id:'naturemademag', name:'Magnesium', protein:0, cal:20, fiber:0 },
+    {id:'arofum',    name:'Fish Oil',  protein:0,  cal:0,  fiber:0},
   ]},
   { label: 'Dinner Stack', items: [
     {id:'chicken',   name:'Air Fryer Protein',protein:55, cal:400, fiber:0},
     {id:'centrum',   name:'Centrum Men',                 protein:0,  cal:0,   fiber:0},
-    {id:'arofum',    name:'Fish Oil',  protein:0,  cal:0,  fiber:0},
   ]},
   { label: 'Anytime', items: [
     {id:'kbrownie',  name:'Kellogg Bar',  protein:12, cal:180, fiber:7 },
@@ -4688,6 +4688,20 @@ function loadFoodSections() {
       FOOD_SECTIONS.forEach(sec => { sec.items = sec.items.filter(i => i.id !== 'peanuts'); });
       if(s) saveFoodSections();
       localStorage.setItem('gw-food-migr-1129b', '1');
+    }
+    // one-time cleanup (2026-11-29c): move Fish Oil from Dinner to Midday
+    if(localStorage.getItem('gw-food-migr-1129c') !== '1') {
+      let fishOil = null;
+      FOOD_SECTIONS.forEach(sec => {
+        const idx = sec.items.findIndex(i => i.id === 'arofum');
+        if(idx >= 0) fishOil = sec.items.splice(idx, 1)[0];
+      });
+      if(fishOil) {
+        const mid = FOOD_SECTIONS.find(sec => sec.label === 'Midday Stack');
+        (mid || FOOD_SECTIONS[0]).items.push(fishOil);
+      }
+      if(s) saveFoodSections();
+      localStorage.setItem('gw-food-migr-1129c', '1');
     }
   } catch(e) {}
 }
