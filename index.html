@@ -2551,7 +2551,7 @@ const EVENT_KINDS = {
   h: { label:'Holiday',   color:'#f472b6' },
 };
 const DEC_2026_PLAN = {
-  1:  [['r','Providence Toastmasters 12p',1],['t','Look up winter storytelling and improv classes']],
+  1:  [['r','Providence Toastmasters 12p',1]],
   2:  [['t','Email Museum of Flight volunteers'],['o','Chess, Issaquah Highlands 6p',1]],
   3:  [['r','Board games 6p']],
   4:  [['s','Philosophy club 7:30p'],['r','Open mic, Maple Valley 7:30p',1]],
@@ -2577,6 +2577,30 @@ const DEC_2026_PLAN = {
   28: [['s','Improv drop-in 6p']],
   31: [['h',"New Year's Eve"]],
 };
+// Recurring weekly commitments carried into January 2027 (no one-off to-dos
+// or December-specific events). Jan 1 (New Year's Day) is left clear.
+const JAN_2027_PLAN = {
+  2:  [['r','Toastmasters 10:10a']],
+  4:  [['s','Improv drop-in 6p']],
+  5:  [['r','Providence Toastmasters 12p']],
+  6:  [['o','Chess, Issaquah Highlands 6p']],
+  7:  [['r','Board games 6p']],
+  8:  [['s','Philosophy club 7:30p']],
+  11: [['s','Improv drop-in 6p']],
+  13: [['o','Chess, Issaquah Highlands 6p']],
+  14: [['r','Board games 6p']],
+  15: [['s','Philosophy club 7:30p']],
+  16: [['r','Toastmasters 10:10a']],
+  18: [['s','Improv drop-in 6p']],
+  19: [['r','Providence Toastmasters 12p']],
+  20: [['o','Chess, Issaquah Highlands 6p']],
+  21: [['r','Board games 6p']],
+  22: [['s','Philosophy club 7:30p']],
+  25: [['s','Improv drop-in 6p']],
+  27: [['o','Chess, Issaquah Highlands 6p']],
+  28: [['r','Board games 6p']],
+  29: [['s','Philosophy club 7:30p']],
+};
 // ── Activity info shown in the click-through modal ──
 // Links are pages found while researching; "closest" means no dedicated site was found.
 const EVENT_INFO = [
@@ -2594,7 +2618,6 @@ const EVENT_INFO = [
   { re:/robotics society/i, title:'Seattle Robotics Society meeting', desc:'A long-running club of robot builders and hobbyists with regular meetings and talks. Check the site for the current meeting format and location.', url:'https://www.seattlerobotics.org/', label:'Seattle Robotics Society' },
   { re:/elliott bay/i, title:'Elliott Bay Book Company author event', desc:'The Capitol Hill bookstore hosts near-daily author readings and conversations, mostly free. Pick one on a night that suits you and ask a question in the Q&A.', url:'https://www.elliottbaybook.com/events', label:'Event calendar' },
   { re:/drama club/i, title:'Grown-Up Drama Club (UHeights Center)', desc:'A class that combines improv, personal storytelling and drama games, pitched as building confidence and public speaking. I do not know its weekday, so check the site.', url:'https://www.uheightscenter.org/upcoming-events/grown-up-drama-club', label:'UHeights Center' },
-  { re:/storytelling and improv classes/i, title:'Winter storytelling and improv classes', desc:'To-do: look up winter session classes. Jet City Improv runs beginner improv, and UHeights Center has live storytelling classes.', url:'https://www.jetcityimprov.org/classes.html', label:'Jet City Improv classes' },
   { re:/museum of flight/i, title:'Museum of Flight volunteers', desc:'To-do: email the volunteer office. The museum has a docent program where volunteers talk with visitors about the exhibits, a steady way to practice explaining things to people.', url:'https://www.museumofflight.org/about/volunteer-opportunities', label:'Volunteer opportunities' },
   { re:/nsc public speaking/i, title:'NSC public speaking class', desc:'To-do: check whether North Seattle College offers an introductory public speaking course next term, and the schedule and cost.', url:'https://northseattle.edu/', label:'North Seattle College' },
   { re:/town hall and uw/i, title:'Town Hall Seattle and UW public lectures', desc:'To-do: browse upcoming talks. Town Hall hosts talks and conversations in Seattle, and UW runs free public lectures. Good low-pressure rooms full of people.', url:'https://townhallseattle.org/', label:'Town Hall Seattle', url2:'https://www.washington.edu/lectures/events/', label2:'UW public lectures' },
@@ -2665,6 +2688,26 @@ function loadMonthEvents() {
         const re = /(Toastmasters|Improv|Philosophy|Board games|Chess|Christmas|New Year|Check |Email |Look up|Friends and Fun|Makerspace|AI build|Robotics|Elliott|Drama|Open mic)/;
         if(v && v.split('\n').every(line => re.test(line))) localStorage.removeItem(k);
       }
+    }
+    // one-time cleanup (2026-12-02): drop the "look up winter storytelling and
+    // improv classes" to-do seeded on Dec 1
+    if(localStorage.getItem('gw-rm-storytelling-1202') !== '1') {
+      const dk = evDateKey(new Date(2026, 11, 1));
+      if(monthEvents[dk]) {
+        monthEvents[dk] = monthEvents[dk].filter(e => e.id !== 'dec1-1');
+        if(!monthEvents[dk].length) delete monthEvents[dk];
+      }
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-rm-storytelling-1202', '1');
+    }
+    // one-time seed (2026-12-02): recurring weekly commitments into January 2027
+    if(localStorage.getItem('gw-jan2027-seeded') !== '1') {
+      Object.entries(JAN_2027_PLAN).forEach(([day, items]) => {
+        const d = new Date(2027, 0, +day);
+        monthEvents[evDateKey(d)] = items.map((it, i) => ({ id:`jan${day}-${i}`, kind:it[0], text:it[1], q:!!it[2] }));
+      });
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-jan2027-seeded', '1');
     }
   } catch(e) {}
 }
