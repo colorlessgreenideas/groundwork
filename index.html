@@ -404,6 +404,14 @@ body {
 .month-ev-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .month-ev-x { flex-shrink: 0; background: none; border: none; color: var(--text3); cursor: pointer; font-size: 12px; line-height: 1; padding: 0 2px; }
 .month-ev-x:hover { color: #ef4444; }
+.month-ev.draggable { cursor: grab !important; }
+.month-ev.dragging { opacity: 0.4; }
+.month-day.drop-target { border-color: #c084fc; background: color-mix(in srgb, #c084fc 10%, transparent); }
+.month-day-head { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.month-day-add { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px; opacity: 0; transition: opacity 0.15s; }
+.month-day:hover .month-day-add, .month-day-add:focus-visible { opacity: 1; }
+.month-day-add:hover { color: #c084fc; }
+.month-todo-input { width: 100%; box-sizing: border-box; font-size: 10px; font-family: 'DM Sans', sans-serif; padding: 2px 4px; border-radius: 4px; color: var(--text); background: color-mix(in srgb, #c084fc 16%, transparent); border: 1px solid #c084fc; outline: none; flex-shrink: 0; }
 .month-trip-band { display: flex; align-items: center; height: 16px; flex-shrink: 0; font-size: 9px; font-weight: 600; font-family: 'DM Sans', sans-serif; color: #04131a; padding: 0 5px; overflow: hidden; white-space: nowrap; background: var(--tripc); }
 .month-trip-band.cap-left { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
 .month-trip-band.cap-right { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
@@ -2734,6 +2742,48 @@ function removeMonthEvent(dateKey, id) {
   renderCalendar();
 }
 
+// ── To-do (purple) chips: drag between days, and add new ones ──
+let draggingTodo = null; // { from: dateKey, id }
+function moveMonthEvent(fromKey, id, toKey) {
+  if(fromKey === toKey) return;
+  const ev = (monthEvents[fromKey] || []).find(e => e.id === id);
+  if(!ev) return;
+  monthEvents[fromKey] = monthEvents[fromKey].filter(e => e.id !== id);
+  if(!monthEvents[fromKey].length) delete monthEvents[fromKey];
+  (monthEvents[toKey] = monthEvents[toKey] || []).push(ev);
+  saveMonthEvents();
+  renderCalendar();
+}
+function addMonthTodo(dateKey, text) {
+  text = text.trim();
+  if(!text) return;
+  const id = `todo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  (monthEvents[dateKey] = monthEvents[dateKey] || []).push({ id, kind:'t', text, q:false });
+  saveMonthEvents();
+  renderCalendar();
+}
+function startTodoInput(cell, dateKey) {
+  if(cell.querySelector('.month-todo-input')) return cell.querySelector('.month-todo-input').focus();
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'month-todo-input';
+  input.placeholder = 'New to-do, Enter to add';
+  let done = false;
+  const finish = (save) => {
+    if(done) return; done = true;
+    if(save && input.value.trim()) addMonthTodo(dateKey, input.value);
+    else input.remove();
+  };
+  input.addEventListener('keydown', e => {
+    if(e.key === 'Enter') { e.preventDefault(); finish(true); }
+    else if(e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+  });
+  input.addEventListener('blur', () => finish(true));
+  const note = cell.querySelector('.month-day-note');
+  cell.insertBefore(input, note);
+  input.focus();
+}
+
 function buildMonthGrid(container, year, month, mini) {
   container.innerHTML = '';
   const dowRow = document.createElement('div');
@@ -2769,7 +2819,39 @@ function buildMonthGrid(container, year, month, mini) {
       num.className = 'month-day-num';
       num.textContent = day;
       num.onclick = () => jumpToDateFromPicker(cellDate);
-      cell.appendChild(num);
+      const head = document.createElement('div');
+      head.className = 'month-day-head';
+      const add = document.createElement('button');
+      add.className = 'month-day-add';
+      add.type = 'button';
+      add.textContent = '+';
+      add.title = 'Add a to-do';
+      add.onclick = (e) => { e.stopPropagation(); startTodoInput(cell, evDateKey(cellDate)); };
+      head.appendChild(num);
+      head.appendChild(add);
+      cell.appendChild(head);
+
+      // Drop target for dragged to-do chips (capture phase so the note textarea
+      // underneath doesn't swallow the drop)
+      const cellKey = evDateKey(cellDate);
+      cell.addEventListener('dragover', e => {
+        if(!draggingTodo) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        cell.classList.add('drop-target');
+      }, true);
+      cell.addEventListener('dragleave', e => {
+        if(!cell.contains(e.relatedTarget)) cell.classList.remove('drop-target');
+      });
+      cell.addEventListener('drop', e => {
+        if(!draggingTodo) return;
+        e.preventDefault();
+        e.stopPropagation();
+        cell.classList.remove('drop-target');
+        const { from, id } = draggingTodo;
+        draggingTodo = null;
+        moveMonthEvent(from, id, cellKey);
+      }, true);
 
       const dow = cellDate.getDay();
       TRIP_EVENTS.forEach(trip => {
@@ -2811,6 +2893,22 @@ function buildMonthGrid(container, year, month, mini) {
           x.onclick = (e) => { e.stopPropagation(); removeMonthEvent(dk, ev.id); };
           chip.style.cursor = 'pointer';
           chip.onclick = () => openEventModal(ev, dk);
+          if(ev.kind === 't') {
+            chip.draggable = true;
+            chip.classList.add('draggable');
+            chip.title = 'Drag to another day';
+            chip.addEventListener('dragstart', e => {
+              draggingTodo = { from: dk, id: ev.id };
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('application/x-gw-todo', ev.id);
+              chip.classList.add('dragging');
+            });
+            chip.addEventListener('dragend', () => {
+              draggingTodo = null;
+              chip.classList.remove('dragging');
+              document.querySelectorAll('.month-day.drop-target').forEach(c => c.classList.remove('drop-target'));
+            });
+          }
           chip.appendChild(label);
           chip.appendChild(x);
           evWrap.appendChild(chip);
