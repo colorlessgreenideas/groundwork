@@ -2556,20 +2556,20 @@ const EVENT_KINDS = {
 };
 const DEC_2026_PLAN = {
   1:  [['r','Providence Toastmasters 12p',1]],
-  2:  [['t','Email Museum of Flight volunteers'],['o','Chess, Issaquah Highlands 6p',1]],
+  2:  [['t','Email Museum of Flight volunteers']],
   3:  [['r','Board games 6p']],
   4:  [['s','Philosophy club 7:30p'],['r','Open mic, Maple Valley 7:30p',1]],
   5:  [['r','Toastmasters 10:10a']],
   7:  [['s','Improv drop-in 6p']],
-  8:  [['t','Check NSC public speaking class'],['r','Chess, Renton Highlands library 5:30p',1]],
-  9:  [['t','Check Town Hall and UW lectures'],['o','Chess, Issaquah Highlands 6p']],
+  8:  [['t','Check NSC public speaking class']],
+  9:  [['t','Check Town Hall and UW lectures']],
   10: [['r','Board games 6p'],['t','Check INCOSE Seattle events']],
   11: [['s','Philosophy club 7:30p']],
   12: [['r','Friends and Fun outing',1]],
   13: [['o','Burien Makerspace open house (date?)',1]],
   14: [['s','Improv drop-in 6p']],
   15: [['r','Providence Toastmasters 12p',1],['t','Check AI Tinkerers dates']],
-  16: [['o','Chess, Issaquah Highlands 6p'],['s','AI build night (date?)',1]],
+  16: [['s','AI build night (date?)',1]],
   17: [['r','Board games 6p'],['t','Check Science and Astronomy on Tap']],
   18: [['s','Philosophy club 7:30p']],
   19: [['r','Toastmasters 10:10a'],['r','Robotics Society meeting',1]],
@@ -2587,21 +2587,17 @@ const JAN_2027_PLAN = {
   2:  [['r','Toastmasters 10:10a']],
   4:  [['s','Improv drop-in 6p']],
   5:  [['r','Providence Toastmasters 12p']],
-  6:  [['o','Chess, Issaquah Highlands 6p']],
   7:  [['r','Board games 6p']],
   8:  [['s','Philosophy club 7:30p']],
   11: [['s','Improv drop-in 6p']],
-  13: [['o','Chess, Issaquah Highlands 6p']],
   14: [['r','Board games 6p']],
   15: [['s','Philosophy club 7:30p']],
   16: [['r','Toastmasters 10:10a']],
   18: [['s','Improv drop-in 6p']],
   19: [['r','Providence Toastmasters 12p']],
-  20: [['o','Chess, Issaquah Highlands 6p']],
   21: [['r','Board games 6p']],
   22: [['s','Philosophy club 7:30p']],
   25: [['s','Improv drop-in 6p']],
-  27: [['o','Chess, Issaquah Highlands 6p']],
   28: [['r','Board games 6p']],
   29: [['s','Philosophy club 7:30p']],
 };
@@ -2613,8 +2609,6 @@ const EVENT_INFO = [
   { re:/philosophy club/i, title:'Seattle Philosophy Club', desc:'A Meetup group that holds open discussions on philosophical questions. Good for practicing explaining abstract ideas to strangers in plain words.', url:'https://www.meetup.com/seattle-philosophy-club/', label:'Meetup group' },
   { re:/board games/i, title:'Board game night (Renton)', desc:'A casual evening of tabletop games with other adults. The game gives everyone something to talk about. I did not pin down the exact host group, so check Meetup for the current Renton listing.', url:'https://www.meetup.com/find/us--wa--renton/', label:'Meetup, Renton (closest)' },
   { re:/improv drop-in/i, title:'Improv drop-in (Jet City Improv)', desc:'Beginner-friendly improv in Seattle where a facilitator guides the games. Built around talking with strangers and thinking on your feet, which fits practicing speaking without overthinking.', url:'https://www.jetcityimprov.org/classes.html', label:'Jet City Improv' },
-  { re:/chess, issaquah/i, title:'Chess, Issaquah Highlands', desc:'A chess club that meets in Issaquah Highlands. You sit across from one person with a built-in activity and room to chat. Confirm the day and time before going.', url:'https://nwchess.com/clubs/issaquah.html', label:'NW Chess club listing' },
-  { re:/chess, renton/i, title:'Chess Club, Renton Highlands Library', desc:'A chess club at the Renton Highlands branch of the King County Library System, listed as a way to meet new people. I did not find the day, so the date here is a placeholder.', url:'https://www.burbio.com/states/Washington/Renton/renton-highlands-library/Chess-Club-293794674', label:'Library listing' },
   { re:/open mic/i, title:'Open mic, Maple Valley Creative Arts Center', desc:'An open mic that welcomes music, poetry, comedy and magic. You can watch first. The schedule has changed over the years, so call or check before going.', url:'https://www.covingtonreporter.com/life/maple-valley-creative-arts-center-to-hold-open-mic-thursday/', label:'News article (closest)' },
   { re:/friends and fun/i, title:'Friends and Fun outing', desc:'A Renton-area social group outing. There was no specific event yet, so look at the group calendar and pick one.', url:'https://www.meetup.com/find/us--wa--renton/', label:'Meetup, Renton (closest)' },
   { re:/makerspace/i, title:'Burien Makerspace open house', desc:'A monthly open house where curious people tour the space and members hang out. The listing I found was from 2024, so confirm it is still running and get the December date.', url:'https://www.discoverburien.org/makerspace-classes/2024/7/makerspace-open-house', label:'Discover Burien' },
@@ -2695,7 +2689,7 @@ function loadMonthEvents() {
       for(let day = 1; day <= 31; day++) {
         const k = monthDayNoteKey(new Date(2026, 11, day));
         const v = localStorage.getItem(k);
-        const re = /(Toastmasters|Improv|Philosophy|Board games|Chess|Christmas|New Year|Check |Email |Look up|Friends and Fun|Makerspace|AI build|Robotics|Elliott|Drama|Open mic)/;
+        const re = /(Toastmasters|Improv|Philosophy|Board games|Christmas|New Year|Check |Email |Look up|Friends and Fun|Makerspace|AI build|Robotics|Elliott|Drama|Open mic)/;
         if(v && v.split('\n').every(line => re.test(line))) localStorage.removeItem(k);
       }
     }
@@ -2718,6 +2712,15 @@ function loadMonthEvents() {
       });
       localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
       localStorage.setItem('gw-jan2027-seeded', '1');
+    }
+    // one-time cleanup (2026-12-02): remove all chess club events
+    if(localStorage.getItem('gw-rm-chess-1202') !== '1') {
+      Object.keys(monthEvents).forEach(dk => {
+        monthEvents[dk] = monthEvents[dk].filter(e => !/^chess/i.test(e.text || ''));
+        if(!monthEvents[dk].length) delete monthEvents[dk];
+      });
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-rm-chess-1202', '1');
     }
   } catch(e) {}
 }
