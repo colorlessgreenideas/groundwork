@@ -411,10 +411,6 @@ body {
 .month-trip-band.bleed-right { margin-right: -8px; }
 .month-trip-band.bleed-left.row-start { margin-left: 0; }
 .month-trip-band.bleed-right.row-end { margin-right: 0; }
-.month-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 10px; color: var(--text3); font-family: 'DM Mono', monospace; margin-bottom: 8px; }
-.month-legend span { display: inline-flex; align-items: center; gap: 4px; }
-.month-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
-.month-legend i.dashed { background: transparent; border: 1px dashed var(--text3); }
 .ev-modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 10000; align-items: center; justify-content: center; padding: 16px; }
 .ev-modal-backdrop.open { display: flex; }
 .ev-modal { position: relative; width: min(440px, 100%); max-height: 85vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--evc); border-radius: 12px; padding: 20px 22px; color: var(--text); font-family: 'DM Sans', sans-serif; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
@@ -2840,12 +2836,6 @@ function renderMonthView() {
   document.getElementById('cal-nav-label').textContent = `${MONTHS[pickerDate.getMonth()]} ${pickerDate.getFullYear()}`;
   const mg = document.getElementById('month-grid');
   buildMonthGrid(mg, pickerDate.getFullYear(), pickerDate.getMonth(), false);
-  const legend = document.createElement('div');
-  legend.className = 'month-legend';
-  legend.innerHTML = Object.values(EVENT_KINDS).map(k => `<span><i style="background:${k.color}"></i>${k.label}</span>`).join('')
-    + TRIP_EVENTS.map(t => `<span><i style="background:${t.color}"></i>${t.label}</span>`).join('')
-    + '<span><i class="dashed"></i>Unconfirmed</span>';
-  mg.insertBefore(legend, mg.firstChild);
 }
 
 function renderYearView() {
