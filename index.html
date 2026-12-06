@@ -2636,15 +2636,7 @@ function openEventModal(ev, dateKey) {
   const kind = EVENT_KINDS[ev.kind] || EVENT_KINDS.o;
   const [y, m, d] = dateKey.split('-').map(Number);
   const dateLabel = new Date(y, m, d).toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
-  let box = document.getElementById('event-info-modal');
-  if(!box) {
-    box = document.createElement('div');
-    box.id = 'event-info-modal';
-    box.className = 'ev-modal-backdrop';
-    box.addEventListener('click', e => { if(e.target === box) box.classList.remove('open'); });
-    document.addEventListener('keydown', e => { if(e.key === 'Escape') box.classList.remove('open'); });
-    document.body.appendChild(box);
-  }
+  const box = getEventModalBox();
   const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const links = info && info.url ? `<div class="ev-modal-links"><a href="${info.url}" target="_blank" rel="noopener noreferrer">${esc(info.label || 'Website')} ↗</a>${info.url2 ? `<a href="${info.url2}" target="_blank" rel="noopener noreferrer">${esc(info.label2)} ↗</a>` : ''}</div>` : '';
   box.innerHTML = `
@@ -2659,10 +2651,28 @@ function openEventModal(ev, dateKey) {
       <button class="ev-modal-cd" type="button"></button>
     </div>`;
   box.querySelector('.ev-modal-close').onclick = () => box.classList.remove('open');
-  // Add / remove this event in the Countdowns tab
-  const cdDate = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-  const cdBtn = box.querySelector('.ev-modal-cd');
-  const findCd = () => countdowns.find(c => c.eventId === ev.id && c.date === cdDate);
+  wireCountdownButton(box.querySelector('.ev-modal-cd'), ev.id, info ? info.title : ev.text,
+    `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
+  box.classList.add('open');
+}
+
+// Shared modal shell for event and trip popups
+function getEventModalBox() {
+  let box = document.getElementById('event-info-modal');
+  if(!box) {
+    box = document.createElement('div');
+    box.id = 'event-info-modal';
+    box.className = 'ev-modal-backdrop';
+    box.addEventListener('click', e => { if(e.target === box) box.classList.remove('open'); });
+    document.addEventListener('keydown', e => { if(e.key === 'Escape') box.classList.remove('open'); });
+    document.body.appendChild(box);
+  }
+  return box;
+}
+
+// Toggle an item in the Countdowns tab from a popup button
+function wireCountdownButton(cdBtn, eventId, title, cdDate) {
+  const findCd = () => countdowns.find(c => c.eventId === eventId && c.date === cdDate);
   const paintCd = () => {
     const added = !!findCd();
     cdBtn.classList.toggle('added', added);
@@ -2672,7 +2682,7 @@ function openEventModal(ev, dateKey) {
     const existing = findCd();
     if(existing) countdowns = countdowns.filter(c => c !== existing);
     else {
-      countdowns.push({ id: Date.now(), title: (info ? info.title : ev.text).slice(0, 40), date: cdDate, eventId: ev.id });
+      countdowns.push({ id: Date.now(), title: String(title).slice(0, 40), date: cdDate, eventId });
       countdowns.sort((a,b) => new Date(a.date) - new Date(b.date));
     }
     saveCountdowns();
@@ -2680,7 +2690,6 @@ function openEventModal(ev, dateKey) {
     paintCd();
   };
   paintCd();
-  box.classList.add('open');
 }
 
 // ── Multi-day trip bands (rendered as a continuous pill across days) ──
@@ -2688,6 +2697,26 @@ const TRIP_EVENTS = [
   { id:'trip-jamaica', label:'🌴 Jamaica', start:new Date(2026,11,23), end:new Date(2027,0,3), color:'#38bdf8' },
   { id:'trip-nyc',     label:'🗽 NYC',      start:new Date(2027,3,4),   end:new Date(2027,3,11), color:'#f97316' },
 ];
+
+function openTripModal(trip) {
+  const box = getEventModalBox();
+  const fmt = dt => dt.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', year:'numeric' });
+  const nights = Math.round((trip.end - trip.start) / 86400000);
+  box.innerHTML = `
+    <div class="ev-modal" style="--evc:${trip.color}">
+      <button class="ev-modal-close" type="button" aria-label="Close">×</button>
+      <div class="ev-modal-kind">Trip</div>
+      <h3>${trip.label}</h3>
+      <div class="ev-modal-date">${fmt(trip.start)} – ${fmt(trip.end)}</div>
+      <p>${nights} night${nights === 1 ? '' : 's'} away.</p>
+      <button class="ev-modal-cd" type="button"></button>
+    </div>`;
+  box.querySelector('.ev-modal-close').onclick = () => box.classList.remove('open');
+  const t = trip.start;
+  wireCountdownButton(box.querySelector('.ev-modal-cd'), trip.id, trip.label,
+    `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`);
+  box.classList.add('open');
+}
 
 let monthEvents = {};
 function monthEventsKey() { return 'gw-month-events-v1'; }
@@ -2897,6 +2926,8 @@ function buildMonthGrid(container, year, month, mini) {
         band.style.setProperty('--tripc', trip.color);
         if(isActualStart || isRowStart) band.textContent = trip.label;
         band.title = `${trip.label} (${trip.start.toLocaleDateString()} – ${trip.end.toLocaleDateString()})`;
+        band.style.cursor = 'pointer';
+        band.onclick = e => { e.stopPropagation(); openTripModal(trip); };
         cell.appendChild(band);
       });
 
