@@ -1086,6 +1086,10 @@ body {
 .aiev-meta { font-size: 11px; color: var(--text2); margin-top: 3px; line-height: 1.45; }
 .aiev-add { flex-shrink: 0; background: rgba(45,212,191,0.12); border: 1px solid rgba(45,212,191,0.35); color: #2dd4bf; border-radius: 6px; padding: 5px 10px; font-size: 11px; cursor: pointer; white-space: nowrap; }
 .aiev-add.added { background: transparent; color: var(--text2); border-color: var(--border); }
+.aiev-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+.aiev-hide { background: transparent; border: 1px solid var(--border); color: var(--text3); border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; line-height: 1; }
+.aiev-hide:hover { color: #f87171; border-color: #f87171; }
+.aiev-row.hidden-ev .aiev-main { opacity: 0.45; }
 .aiev-credit { font-size: 11px; color: var(--text3); padding: 8px 20px 16px; }
 .aiev-credit a { color: var(--text2); }
 
@@ -1688,6 +1692,7 @@ body {
         <div class="aiev-controls">
           <label>Type <select id="aiev-type" onchange="renderAIEvents()"><option value="">All</option></select></label>
           <label><input type="checkbox" id="aiev-online" onchange="renderAIEvents()" /> Include online</label>
+          <label id="aiev-showhidden-wrap" style="display:none"><input type="checkbox" id="aiev-showhidden" onchange="renderAIEvents()" /> Show removed (<span id="aiev-hidden-count">0</span>)</label>
         </div>
         <div class="aiev-list" id="aiev-list"><div class="cd-empty">Loading…</div></div>
         <div class="aiev-credit">Listings from <a href="https://www.seattleaievents.com" target="_blank" rel="noopener noreferrer">Seattle AI Events</a>. Confirm details with the organizer.</div>
@@ -3991,6 +3996,15 @@ const AI_EVENTS_FEED = 'https://www.seattleaievents.com/api/events/feed.json';
 const AI_EVENTS_CACHE_KEY = 'gw-ai-events-cache-v1';
 const AI_EVENTS_CACHE_MS = 3 * 60 * 60 * 1000;
 let aiEventItems = null;
+const AI_EVENTS_HIDDEN_KEY = 'gw-ai-events-hidden-v1';
+let aiHiddenIds = new Set();
+try { aiHiddenIds = new Set(JSON.parse(localStorage.getItem(AI_EVENTS_HIDDEN_KEY) || '[]')); } catch(e) {}
+function toggleAIEventHidden(item) {
+  const id = aiEventCalId(item);
+  if(aiHiddenIds.has(id)) aiHiddenIds.delete(id); else aiHiddenIds.add(id);
+  try { localStorage.setItem(AI_EVENTS_HIDDEN_KEY, JSON.stringify([...aiHiddenIds])); } catch(e) {}
+  renderAIEvents();
+}
 
 async function loadAIEvents(force) {
   const list = document.getElementById('aiev-list');
@@ -4061,6 +4075,7 @@ function renderAIEvents() {
   }
   const type = typeSel.value;
   const online = document.getElementById('aiev-online').checked;
+  const showHidden = document.getElementById('aiev-showhidden').checked;
   const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local
   const upcoming = aiEventItems
     .filter(i => (i._event.ends_at || i._event.starts_at) >= today)
@@ -4068,15 +4083,20 @@ function renderAIEvents() {
     .filter(i => online || !i._event.is_online)
     .filter(i => !type || i._event.event_type === type)
     .sort((a, b) => a._event.starts_at.localeCompare(b._event.starts_at));
+  const hiddenHere = upcoming.filter(i => aiHiddenIds.has(aiEventCalId(i))).length;
+  document.getElementById('aiev-hidden-count').textContent = hiddenHere;
+  document.getElementById('aiev-showhidden-wrap').style.display = hiddenHere ? '' : 'none';
+  const shown = showHidden ? upcoming : upcoming.filter(i => !aiHiddenIds.has(aiEventCalId(i)));
 
   document.getElementById('aiev-sub').textContent =
-    `${upcoming.length} upcoming · ${upcoming.filter(aiEventInCalendar).length} on your calendar`;
-  if(!upcoming.length) { list.innerHTML = '<div class="cd-empty">No upcoming events match.</div>'; return; }
+    `${upcoming.length - hiddenHere} upcoming · ${upcoming.filter(aiEventInCalendar).length} on your calendar`;
+  if(!shown.length) { list.innerHTML = '<div class="cd-empty">No upcoming events match.</div>'; return; }
 
   const nodes = [];
   let lastDay = '';
-  upcoming.forEach(item => {
+  shown.forEach(item => {
     const e = item._event;
+    const isHidden = aiHiddenIds.has(aiEventCalId(item));
     const day = e.starts_at < today ? today : e.starts_at;
     if(day !== lastDay) {
       lastDay = day;
@@ -4086,7 +4106,7 @@ function renderAIEvents() {
       nodes.push(h);
     }
     const row = document.createElement('div');
-    row.className = 'aiev-row';
+    row.className = 'aiev-row' + (isHidden ? ' hidden-ev' : '');
     const main = document.createElement('div');
     main.className = 'aiev-main';
     const link = document.createElement('a');
@@ -4109,7 +4129,17 @@ function renderAIEvents() {
     btn.textContent = added ? '✓ On calendar' : '+ Add to calendar';
     btn.title = added ? 'Remove from calendar' : 'Add to calendar on ' + e.starts_at;
     btn.onclick = () => toggleAIEventInCalendar(item);
-    row.append(main, btn);
+    const hide = document.createElement('button');
+    hide.type = 'button';
+    hide.className = 'aiev-hide';
+    hide.textContent = isHidden ? '↺' : '×';
+    hide.title = isHidden ? 'Restore to list' : 'Not interested: remove from list';
+    hide.onclick = () => toggleAIEventHidden(item);
+    const actions = document.createElement('div');
+    actions.className = 'aiev-actions';
+    if(!isHidden) actions.append(btn);
+    actions.append(hide);
+    row.append(main, actions);
     nodes.push(row);
   });
   list.replaceChildren(...nodes);
