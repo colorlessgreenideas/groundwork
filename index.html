@@ -1609,6 +1609,7 @@ body {
         <button class="workspace-tab" data-tab="wisdom" onclick="switchWorkspaceTab('wisdom')">💡 Wisdom</button>
         <button class="workspace-tab" data-tab="countdown" onclick="switchWorkspaceTab('countdown')">⏳ Countdowns</button>
         <button class="workspace-tab" data-tab="aievents" onclick="switchWorkspaceTab('aievents')">🤖 AI Events</button>
+        <button class="workspace-tab" data-tab="aitraining" onclick="switchWorkspaceTab('aitraining')">🎓 AI Training</button>
         <button class="workspace-tab" data-tab="map" onclick="switchWorkspaceTab('map')">🌍 World Map</button>
         <button class="workspace-tab" data-tab="wheel" onclick="switchWorkspaceTab('wheel')">🎡 Wheel</button>
         <button class="workspace-tab" data-tab="review" onclick="switchWorkspaceTab('review')">📝 Daily Review</button>
@@ -1696,6 +1697,19 @@ body {
         </div>
         <div class="aiev-list" id="aiev-list"><div class="cd-empty">Loading…</div></div>
         <div class="aiev-credit">Listings from <a href="https://www.seattleaievents.com" target="_blank" rel="noopener noreferrer">Seattle AI Events</a>. Confirm details with the organizer.</div>
+      </div>
+
+      <!-- AI Training tab (was the AI Learning Plan popup) -->
+      <div class="workspace-tab-content" id="tab-aitraining" style="display:none">
+        <div class="workspace-tab-header" style="padding:16px 20px 0">
+          <div>
+            <div class="workspace-tab-title">🎓 AI Training</div>
+            <div class="workspace-tab-sub" id="ai-training-sub">Today's lesson</div>
+          </div>
+          <button class="next-ep-btn" onclick="markTodayAiDone()">Mark today's ✓</button>
+        </div>
+        <div id="ai-list" style="max-height:560px;overflow-y:auto;padding:4px 0 8px"></div>
+        <div class="modal-footer"><span id="ai-footer-txt"></span><span>Click a lesson to toggle done</span></div>
       </div>
 
       <!-- World Map tab -->
@@ -1964,24 +1978,6 @@ body {
   </div>
 </div>
 
-<!-- AI Learning Modal -->
-<div class="modal-overlay" id="ai-modal" onclick="closeAiModal(event)">
-  <div class="modal">
-    <div class="modal-header">
-      <div>
-        <div class="modal-title">🤖 AI Learning Plan</div>
-        <div class="modal-sub" id="ai-modal-sub">Today's lesson</div>
-      </div>
-      <button class="modal-close" onclick="document.getElementById('ai-modal').classList.remove('open')">✕</button>
-    </div>
-    <div class="modal-body" id="ai-list"></div>
-    <div class="modal-footer">
-      <span id="ai-footer-txt"></span>
-      <button class="next-ep-btn" onclick="markTodayAiDone()">Mark today's ✓</button>
-    </div>
-  </div>
-</div>
-
 <!-- Past Reviews Modal -->
 <div class="modal-overlay" id="past-modal" onclick="if(event.target.id==='past-modal')document.getElementById('past-modal').classList.remove('open')">
   <div class="modal" style="width:520px">
@@ -2158,12 +2154,8 @@ function todayDateStr() {
 function getTodayAiLesson() {
   return AI_LESSONS.find(l => l.date === todayDateStr()) || null;
 }
-function openAiModal() {
-  document.getElementById('ai-modal').classList.add('open');
-  renderAiList();
-}
-function closeAiModal(e) {
-  if(e.target.id === 'ai-modal') document.getElementById('ai-modal').classList.remove('open');
+function openAiTraining() {
+  renderAiList(true);
 }
 function toggleAiLesson(date) {
   aiDone[date] = !aiDone[date];
@@ -2175,14 +2167,14 @@ function markTodayAiDone() {
   saveAiLessons();
   renderAiList();
 }
-function renderAiList() {
+function renderAiList(scrollToToday) {
   const list = document.getElementById('ai-list');
   list.innerHTML = '';
   const today = todayDateStr();
   const doneCount = Object.values(aiDone).filter(Boolean).length;
   const remaining = AI_LESSONS.length - doneCount;
   const todayLesson = getTodayAiLesson();
-  document.getElementById('ai-modal-sub').textContent =
+  document.getElementById('ai-training-sub').textContent =
     todayLesson ? `Today: ${todayLesson.title.substring(0,45)}${todayLesson.title.length>45?'…':''}` : 'No lesson scheduled today';
   document.getElementById('ai-footer-txt').textContent =
     `${remaining} lessons · ${remaining}h remaining`;
@@ -2215,7 +2207,7 @@ function renderAiList() {
     `;
     row.onclick = () => toggleAiLesson(lesson.date);
     list.appendChild(row);
-    if(isToday) setTimeout(() => row.scrollIntoView({ block:'center', behavior:'smooth' }), 100);
+    if(isToday && scrollToToday) setTimeout(() => { list.scrollTop = row.offsetTop - list.offsetTop - list.clientHeight / 2; }, 50);
   });
 }
 
@@ -3083,7 +3075,7 @@ function loadCalendarCollapsed() {
 }
 
 // ── Workspace tabs (calendar panel doubles as a tab host for Wisdom, Countdowns, etc.) ──
-const WORKSPACE_TABS = ['calendar','wisdom','countdown','aievents','map','wheel','review','nutrients','whatsnext'];
+const WORKSPACE_TABS = ['calendar','wisdom','countdown','aievents','aitraining','map','wheel','review','nutrients','whatsnext'];
 
 function switchWorkspaceTab(tabId) {
   WORKSPACE_TABS.forEach(id => {
@@ -3100,6 +3092,7 @@ function switchWorkspaceTab(tabId) {
   if(tabId === 'wisdom') openQuote();
   else if(tabId === 'countdown') openCountdown();
   else if(tabId === 'aievents') loadAIEvents();
+  else if(tabId === 'aitraining') openAiTraining();
   else if(tabId === 'map') openMapModal();
   else if(tabId === 'wheel') openWheel();
   else if(tabId === 'review') openReview();
@@ -3269,11 +3262,11 @@ function renderCalendar() {
 
       // AI block: draggable + dblclick opens modal
       if(block.t === 'ai') {
-        ev.title = 'Double-click to see today\'s AI lesson';
+        ev.title = 'Double-click to open AI Training';
         ev.style.cursor = 'grab';
         ev.addEventListener('dblclick', (e) => {
           e.stopPropagation();
-          openAiModal();
+          switchWorkspaceTab('aitraining');
         });
       }
 
