@@ -164,39 +164,35 @@ body {
 /* ── Content area ── */
 .content {
   display: flex;
-  flex-direction: column;
   flex: 1;
+  overflow: hidden;
   gap: 0;
-}
-/* Tasks + Food Log sit below the workspace so the tab bar gets the full width */
-.lower-panels {
-  display: flex;
-  border-top: 1px solid var(--border);
-  min-height: 420px;
 }
 
 /* ── Calendar panel ── */
 .cal-panel {
-  flex: 0 0 auto;
-  height: calc(100vh - 90px);
+  flex: 1;
   overflow-y: auto;
+  border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   min-width: 0;
   transition: flex-basis 0.15s ease, width 0.15s ease;
 }
 .cal-panel.collapsed {
-  height: 0;
+  flex: 0 0 0;
+  width: 0;
   overflow: hidden;
+  border-right: none;
 }
 .cal-collapse-handle {
-  height: 14px;
+  width: 14px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  border-top: 1px solid var(--border);
+  border-right: 1px solid var(--border);
   color: var(--text3);
   font-size: 11px;
   user-select: none;
@@ -673,8 +669,7 @@ body {
 
 /* ── Food log panel ── */
 .food-panel {
-  flex: 1;
-  min-width: 0;
+  flex: 0 0 460px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -695,7 +690,8 @@ body {
 .food-quadrants {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto;
   align-content: start;
   overflow-y: auto;
   overflow-x: hidden;
@@ -1607,22 +1603,23 @@ body {
 </div>
 
 <div class="main">
+  <!-- Workspace tabs span the full width so they fit on one row; calendar, Tasks and Food Log sit below -->
+  <div class="workspace-tabs" id="workspace-tabs">
+    <button class="workspace-tab active" data-tab="calendar" onclick="switchWorkspaceTab('calendar')">📅 Calendar</button>
+    <button class="workspace-tab" data-tab="wisdom" onclick="switchWorkspaceTab('wisdom')">💡 Wisdom</button>
+    <button class="workspace-tab" data-tab="countdown" onclick="switchWorkspaceTab('countdown')">⏳ Countdowns</button>
+    <button class="workspace-tab" data-tab="aievents" onclick="switchWorkspaceTab('aievents')">🤖 AI Events</button>
+    <button class="workspace-tab" data-tab="aitraining" onclick="switchWorkspaceTab('aitraining')">🎓 AI Training</button>
+    <button class="workspace-tab" data-tab="map" onclick="switchWorkspaceTab('map')">🌍 World Map</button>
+    <button class="workspace-tab" data-tab="wheel" onclick="switchWorkspaceTab('wheel')">🎡 Wheel</button>
+    <button class="workspace-tab" data-tab="review" onclick="switchWorkspaceTab('review')">📝 Daily Review</button>
+    <button class="workspace-tab" data-tab="nutrients" onclick="switchWorkspaceTab('nutrients')">🧬 Vitamins</button>
+    <button class="workspace-tab" data-tab="whatsnext" onclick="switchWorkspaceTab('whatsnext')">🎯 What's Next</button>
+  </div>
   <div class="content">
 
     <!-- Calendar / workspace tabs -->
     <div class="cal-panel" id="cal-panel">
-      <div class="workspace-tabs" id="workspace-tabs">
-        <button class="workspace-tab active" data-tab="calendar" onclick="switchWorkspaceTab('calendar')">📅 Calendar</button>
-        <button class="workspace-tab" data-tab="wisdom" onclick="switchWorkspaceTab('wisdom')">💡 Wisdom</button>
-        <button class="workspace-tab" data-tab="countdown" onclick="switchWorkspaceTab('countdown')">⏳ Countdowns</button>
-        <button class="workspace-tab" data-tab="aievents" onclick="switchWorkspaceTab('aievents')">🤖 AI Events</button>
-        <button class="workspace-tab" data-tab="aitraining" onclick="switchWorkspaceTab('aitraining')">🎓 AI Training</button>
-        <button class="workspace-tab" data-tab="map" onclick="switchWorkspaceTab('map')">🌍 World Map</button>
-        <button class="workspace-tab" data-tab="wheel" onclick="switchWorkspaceTab('wheel')">🎡 Wheel</button>
-        <button class="workspace-tab" data-tab="review" onclick="switchWorkspaceTab('review')">📝 Daily Review</button>
-        <button class="workspace-tab" data-tab="nutrients" onclick="switchWorkspaceTab('nutrients')">🧬 Vitamins</button>
-        <button class="workspace-tab" data-tab="whatsnext" onclick="switchWorkspaceTab('whatsnext')">🎯 What's Next</button>
-      </div>
 
       <!-- Calendar tab -->
       <div class="workspace-tab-content" id="tab-calendar">
@@ -1884,10 +1881,9 @@ body {
       </div>
     </div>
     <div class="cal-collapse-handle" id="cal-collapse-handle" onclick="toggleCalendarCollapse()" title="Collapse/expand calendar">
-      <span id="cal-collapse-icon">▴</span>
+      <span id="cal-collapse-icon">‹</span>
     </div>
 
-    <div class="lower-panels">
     <!-- Tasks -->
     <div class="tasks-panel">
       <div class="tasks-header">
@@ -1931,7 +1927,6 @@ body {
         </div>
       </div>
     </div>
-    </div><!-- /lower-panels -->
 
   </div>
 </div>
@@ -3066,8 +3061,10 @@ function calCollapsedKey() { return 'gw-cal-collapsed'; }
 
 function applyCalendarCollapsed(collapsed) {
   document.getElementById('cal-panel').classList.toggle('collapsed', collapsed);
-  document.getElementById('cal-collapse-icon').textContent = collapsed ? '▾' : '▴';
+  document.getElementById('cal-collapse-icon').textContent = collapsed ? '›' : '‹';
   document.getElementById('cal-collapse-handle').title = collapsed ? 'Expand calendar' : 'Collapse calendar';
+  // With the calendar gone, let Food Log absorb the freed space instead of leaving it empty.
+  document.getElementById('food-panel').style.flex = collapsed ? '1' : '0 0 460px';
 }
 
 function toggleCalendarCollapse() {
@@ -3086,6 +3083,10 @@ function loadCalendarCollapsed() {
 const WORKSPACE_TABS = ['calendar','wisdom','countdown','aievents','aitraining','map','wheel','review','nutrients','whatsnext'];
 
 function switchWorkspaceTab(tabId) {
+  if(document.getElementById('cal-panel').classList.contains('collapsed')) {
+    applyCalendarCollapsed(false);
+    try { localStorage.setItem(calCollapsedKey(), '0'); } catch(e) {}
+  }
   WORKSPACE_TABS.forEach(id => {
     const content = document.getElementById(`tab-${id}`);
     if(content) content.style.display = id === tabId ? '' : 'none';
