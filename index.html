@@ -164,35 +164,39 @@ body {
 /* ── Content area ── */
 .content {
   display: flex;
+  flex-direction: column;
   flex: 1;
-  overflow: hidden;
   gap: 0;
+}
+/* Tasks + Food Log sit below the workspace so the tab bar gets the full width */
+.lower-panels {
+  display: flex;
+  border-top: 1px solid var(--border);
+  min-height: 420px;
 }
 
 /* ── Calendar panel ── */
 .cal-panel {
-  flex: 1;
+  flex: 0 0 auto;
+  height: calc(100vh - 90px);
   overflow-y: auto;
-  border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   min-width: 0;
   transition: flex-basis 0.15s ease, width 0.15s ease;
 }
 .cal-panel.collapsed {
-  flex: 0 0 0;
-  width: 0;
+  height: 0;
   overflow: hidden;
-  border-right: none;
 }
 .cal-collapse-handle {
-  width: 14px;
+  height: 14px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  border-right: 1px solid var(--border);
+  border-top: 1px solid var(--border);
   color: var(--text3);
   font-size: 11px;
   user-select: none;
@@ -206,7 +210,9 @@ body {
 /* ── Workspace tabs (calendar / wisdom / countdowns / etc.) ── */
 .workspace-tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
   gap: 4px;
   padding: 10px 20px;
   border-bottom: 1px solid var(--border);
@@ -227,6 +233,7 @@ body {
   font-family: 'DM Sans', sans-serif;
   transition: all 0.15s;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .workspace-tab:hover { background: var(--surface2); }
 .workspace-tab.active { background: var(--surface2); color: var(--text); border-color: #444; }
@@ -666,7 +673,8 @@ body {
 
 /* ── Food log panel ── */
 .food-panel {
-  flex: 0 0 460px;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -687,8 +695,7 @@ body {
 .food-quadrants {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: auto auto;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   align-content: start;
   overflow-y: auto;
   overflow-x: hidden;
@@ -1877,9 +1884,10 @@ body {
       </div>
     </div>
     <div class="cal-collapse-handle" id="cal-collapse-handle" onclick="toggleCalendarCollapse()" title="Collapse/expand calendar">
-      <span id="cal-collapse-icon">‹</span>
+      <span id="cal-collapse-icon">▴</span>
     </div>
 
+    <div class="lower-panels">
     <!-- Tasks -->
     <div class="tasks-panel">
       <div class="tasks-header">
@@ -1923,6 +1931,7 @@ body {
         </div>
       </div>
     </div>
+    </div><!-- /lower-panels -->
 
   </div>
 </div>
@@ -1999,144 +2008,145 @@ const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
 // ── AI Learning data ──
+// One lesson a day, starting Mon Jan 4, 2027 (rescheduled 2026-12-07 from Jun 9, 2026)
 const AI_LESSONS = [
-  { date:'2026-06-09', title:'Microsoft: Introduction to AI (full path)' },
-  { date:'2026-06-10', title:'Azure AI Fundamentals – Part 1' },
-  { date:'2026-06-11', title:'Azure AI Fundamentals – Part 2' },
-  { date:'2026-06-12', title:'Azure AI Fundamentals – Part 3' },
-  { date:'2026-06-13', title:'Elements of AI – Day 1' },
-  { date:'2026-06-14', title:'Elements of AI – Day 2' },
-  { date:'2026-06-15', title:'Elements of AI – Day 3' },
-  { date:'2026-06-16', title:'Elements of AI – Day 4' },
-  { date:'2026-06-17', title:'Elements of AI – Day 5' },
-  { date:'2026-06-18', title:'Elements of AI – Day 6' },
-  { date:'2026-06-19', title:'Elements of AI – Day 7' },
-  { date:'2026-06-20', title:'Elements of AI – Day 8' },
-  { date:'2026-06-21', title:'Elements of AI – Day 9' },
-  { date:'2026-06-22', title:'Elements of AI – Day 10' },
-  { date:'2026-06-23', title:'IBM: AI Foundations for Everyone – Part 1' },
-  { date:'2026-06-24', title:'IBM: AI Foundations for Everyone – Part 2' },
-  { date:'2026-06-25', title:'Artificial Intelligence (AI) – Full Program – Day 1' },
-  { date:'2026-06-26', title:'Artificial Intelligence (AI) – Full Program – Day 2' },
-  { date:'2026-06-27', title:'Artificial Intelligence (AI) – Full Program – Day 3' },
-  { date:'2026-06-28', title:'Artificial Intelligence (AI) – Full Program – Day 4' },
-  { date:'2026-06-29', title:'Artificial Intelligence (AI) – Full Program – Day 5' },
-  { date:'2026-06-30', title:'Artificial Intelligence (AI) – Full Program – Day 6' },
-  { date:'2026-07-01', title:'Understanding AI Landscape (1.5h) + Intro to LLMs (1h)' },
-  { date:'2026-07-02', title:'Google: Introduction to Generative AI + Google: Introduction to LLMs' },
-  { date:'2026-07-03', title:'Intro to Generative AI (DeepLearning.AI)' },
-  { date:'2026-07-04', title:'Google Generative AI Fundamentals Badge – Day 1' },
-  { date:'2026-07-05', title:'Google Generative AI Fundamentals Badge – Day 2' },
-  { date:'2026-07-06', title:'Google Generative AI Fundamentals Badge – Day 3' },
-  { date:'2026-07-07', title:'Azure OpenAI: Build GPT Solutions – Day 1' },
-  { date:'2026-07-08', title:'Azure OpenAI: Build GPT Solutions – Day 2' },
-  { date:'2026-07-09', title:'Azure OpenAI: Build GPT Solutions – Day 3' },
-  { date:'2026-07-10', title:'Google Cloud: Applied Generative AI Engineering – Day 1' },
-  { date:'2026-07-11', title:'Google Cloud: Applied Generative AI Engineering – Day 2' },
-  { date:'2026-07-12', title:'Google Cloud: Applied Generative AI Engineering – Day 3' },
-  { date:'2026-07-13', title:'AI Interactive — Day 1 (2h)' },
-  { date:'2026-07-14', title:'AI Interactive — Day 2 (2h)' },
-  { date:'2026-07-15', title:'AI Interactive — Day 3 (1h) + First Looks at Emerging Technology (1h)' },
-  { date:'2026-07-16', title:'Foundations of Generative AI — Day 1 (2h)' },
-  { date:'2026-07-17', title:'GenAI for Information Workers — Day 1 (2h)' },
-  { date:'2026-07-18', title:'GenAI for Information Workers — Day 2 (2h)' },
-  { date:'2026-07-19', title:'GenAI for Information Workers — Day 3 (1h)' },
-  { date:'2026-07-20', title:'GenAI for Technologists & Developers — Day 1 (2h)' },
-  { date:'2026-07-21', title:'GenAI for Technologists & Developers — Day 2 (2h)' },
-  { date:'2026-07-22', title:'GenAI for Technologists & Developers — Day 3 (2h)' },
-  { date:'2026-07-23', title:'GenAI for Technologists & Developers — Day 4 (2h)' },
-  { date:'2026-07-24', title:'GenAI Intro & Overview – Day 1 (2h)' },
-  { date:'2026-07-25', title:'GenAI Intro & Overview – Day 2 (2h)' },
-  { date:'2026-07-26', title:'GenAI Intro & Overview – Day 3 (2h)' },
-  { date:'2026-07-27', title:'GenAI Intro & Overview – Day 4 (2h)' },
-  { date:'2026-07-28', title:'GenAI Intro & Overview – Day 5 (2h)' },
-  { date:'2026-07-29', title:'GenAI Intro & Overview – Day 6 (2h)' },
-  { date:'2026-07-30', title:'GenAI Intro & Overview – Day 7 (1h) + Generative AI Pitfalls (1h)' },
-  { date:'2026-07-31', title:'Introduction to ChatGPT – Day 1' },
-  { date:'2026-08-01', title:'Introduction to ChatGPT – Day 2' },
-  { date:'2026-08-02', title:'Introduction to ChatGPT – Day 3' },
-  { date:'2026-08-03', title:'Introduction to ChatGPT – Day 4' },
-  { date:'2026-08-04', title:'Introduction to ChatGPT – Day 5' },
-  { date:'2026-08-05', title:'IT Automation – Day 1 (2h)' },
-  { date:'2026-08-06', title:'IT Automation – Day 2 (2h)' },
-  { date:'2026-08-07', title:'IT Automation – Day 3 (2h)' },
-  { date:'2026-08-08', title:'IT Automation – Day 4 (2h)' },
-  { date:'2026-08-09', title:'IT Automation – Day 5 (1h) + Midjourney for Marketing – Day 1 (1h)' },
-  { date:'2026-08-10', title:'Midjourney for Marketing – Day 2 (2h)' },
-  { date:'2026-08-11', title:'Prompt Engineering for Developers (DeepLearning.AI)' },
-  { date:'2026-08-12', title:'Microsoft: Prompt Engineering Fundamentals' },
-  { date:'2026-08-13', title:'DeepLearning.AI LLM Concepts Bundle – Day 1' },
-  { date:'2026-08-14', title:'DeepLearning.AI LLM Concepts Bundle – Day 2 (Vector Databases: LangChain + Chroma)' },
-  { date:'2026-08-15', title:'LangChain for LLM App Development – Day 1' },
-  { date:'2026-08-16', title:'LangChain for LLM App Development – Day 2' },
-  { date:'2026-08-17', title:'LangChain for LLM App Development – Day 3' },
-  { date:'2026-08-18', title:'LangChain for LLM App Development – Day 4' },
-  { date:'2026-08-19', title:'LangChain – Day 1 (2h)' },
-  { date:'2026-08-20', title:'LangChain – Day 2 (2h)' },
-  { date:'2026-08-21', title:'LangChain – Day 3 (2h)' },
-  { date:'2026-08-22', title:'LangChain – Day 4 (1h) + LLMs in the Cloud – Day 1 (1h)' },
-  { date:'2026-08-23', title:'LLMs in the Cloud – Day 2 (2h)' },
-  { date:'2026-08-24', title:'LLMs in the Cloud – Day 3 (2h)' },
-  { date:'2026-08-25', title:'LLMs in the Cloud – Day 4 (2h)' },
-  { date:'2026-08-26', title:'LLMs in the Cloud – Day 5 (2h)' },
-  { date:'2026-08-27', title:'LLMs in the Cloud – Day 6 (2h)' },
-  { date:'2026-08-28', title:'LLMs in the Cloud – Day 7 (2h)' },
-  { date:'2026-08-29', title:'LLMs in the Cloud – Day 8 (2h)' },
-  { date:'2026-08-30', title:'LLMs in the Cloud – Day 9 (2h)' },
-  { date:'2026-08-31', title:'LLMs in the Cloud – Day 10 (2h)' },
-  { date:'2026-09-01', title:'Building Agentic AI (DeepLearning.AI) – Day 1' },
-  { date:'2026-09-02', title:'Building Agentic AI (DeepLearning.AI) – Day 2' },
-  { date:'2026-09-03', title:'Building Agentic AI (DeepLearning.AI) – Day 3' },
-  { date:'2026-09-04', title:'Agentic AI Mastery – Day 1' },
-  { date:'2026-09-05', title:'Agentic AI Mastery – Day 2' },
-  { date:'2026-09-06', title:'Agentic AI Mastery – Day 3' },
-  { date:'2026-09-07', title:'Google: Introduction to Machine Learning' },
-  { date:'2026-09-08', title:'Microsoft ML Crash Course – Day 1' },
-  { date:'2026-09-09', title:'Microsoft ML Crash Course – Day 2' },
-  { date:'2026-09-10', title:'Microsoft ML Crash Course – Day 3' },
-  { date:'2026-09-11', title:'Microsoft ML Crash Course – Day 4' },
-  { date:'2026-09-12', title:'Kaggle: Intro to Machine Learning – Day 1' },
-  { date:'2026-09-13', title:'Kaggle: Intro to Machine Learning – Day 2' },
-  { date:'2026-09-14', title:'Kaggle: Intro to Machine Learning – Day 3' },
-  { date:'2026-09-15', title:'Kaggle: Intro to Deep Learning – Day 1' },
-  { date:'2026-09-16', title:'Kaggle: Intro to Deep Learning – Day 2' },
-  { date:'2026-09-17', title:'Kaggle: Intermediate ML – Day 1' },
-  { date:'2026-09-18', title:'Kaggle: Intermediate ML – Day 2' },
-  { date:'2026-09-19', title:'Kaggle: Intermediate ML – Day 3' },
-  { date:'2026-09-20', title:'Google ML Crash Course – Day 1' },
-  { date:'2026-09-21', title:'Google ML Crash Course – Day 2' },
-  { date:'2026-09-22', title:'Google ML Crash Course – Day 3' },
-  { date:'2026-09-23', title:'Google ML Crash Course – Day 4' },
-  { date:'2026-09-24', title:'Google ML Crash Course – Day 5' },
-  { date:'2026-09-25', title:'Azure ML – Build ML Solutions – Day 1' },
-  { date:'2026-09-26', title:'Azure ML – Build ML Solutions – Day 2' },
-  { date:'2026-09-27', title:'Azure ML – Build ML Solutions – Day 3' },
-  { date:'2026-09-28', title:'Azure ML – Build ML Solutions – Day 4' },
-  { date:'2026-09-29', title:'NVIDIA: Fundamentals of Accelerated Computing – Day 1' },
-  { date:'2026-09-30', title:'NVIDIA: Fundamentals of Accelerated Computing – Day 2' },
-  { date:'2026-10-01', title:'NVIDIA: Fundamentals of Deep Learning – Day 1' },
-  { date:'2026-10-02', title:'NVIDIA: Fundamentals of Deep Learning – Day 2' },
-  { date:'2026-10-03', title:'NVIDIA: Fundamentals of Deep Learning – Day 3' },
-  { date:'2026-10-04', title:'Fast.ai: Practical Deep Learning for Coders – Day 1' },
-  { date:'2026-10-05', title:'Fast.ai: Practical Deep Learning for Coders – Day 2' },
-  { date:'2026-10-06', title:'Fast.ai: Practical Deep Learning for Coders – Day 3' },
-  { date:'2026-10-07', title:'Fast.ai: Practical Deep Learning for Coders – Day 4' },
-  { date:'2026-10-08', title:'IBM: Deep Learning with PyTorch – Day 1' },
-  { date:'2026-10-09', title:'IBM: Deep Learning with PyTorch – Day 2' },
-  { date:'2026-10-10', title:'IBM: Deep Learning with PyTorch – Day 3' },
-  { date:'2026-10-11', title:'Kaggle: Computer Vision + Kaggle: NLP – Day 1' },
-  { date:'2026-10-12', title:'Kaggle: Computer Vision + Kaggle: NLP – Day 2' },
-  { date:'2026-10-13', title:'Kaggle: Computer Vision + Kaggle: NLP – Day 3' },
-  { date:'2026-10-14', title:'No/Low Code ML – Day 1 (2h)' },
-  { date:'2026-10-15', title:'No/Low Code ML – Day 2 (2h)' },
-  { date:'2026-10-16', title:'No/Low Code ML – Day 3 (2h)' },
-  { date:'2026-10-17', title:'No/Low Code ML – Day 4 (2h)' },
-  { date:'2026-10-18', title:'No/Low Code ML – Day 5 (2h)' },
-  { date:'2026-10-19', title:'No/Low Code ML – Day 6 (2h)' },
-  { date:'2026-10-20', title:'No/Low Code ML – Day 7 (2h)' },
-  { date:'2026-10-21', title:'No/Low Code ML – Day 8 (2h)' },
-  { date:'2026-10-22', title:'No/Low Code ML – Day 9 (2h)' },
-  { date:'2026-10-23', title:'No/Low Code ML – Day 10 (2h)' },
+  { date:'2027-01-04', title:'Microsoft: Introduction to AI (full path)' },
+  { date:'2027-01-05', title:'Azure AI Fundamentals – Part 1' },
+  { date:'2027-01-06', title:'Azure AI Fundamentals – Part 2' },
+  { date:'2027-01-07', title:'Azure AI Fundamentals – Part 3' },
+  { date:'2027-01-08', title:'Elements of AI – Day 1' },
+  { date:'2027-01-09', title:'Elements of AI – Day 2' },
+  { date:'2027-01-10', title:'Elements of AI – Day 3' },
+  { date:'2027-01-11', title:'Elements of AI – Day 4' },
+  { date:'2027-01-12', title:'Elements of AI – Day 5' },
+  { date:'2027-01-13', title:'Elements of AI – Day 6' },
+  { date:'2027-01-14', title:'Elements of AI – Day 7' },
+  { date:'2027-01-15', title:'Elements of AI – Day 8' },
+  { date:'2027-01-16', title:'Elements of AI – Day 9' },
+  { date:'2027-01-17', title:'Elements of AI – Day 10' },
+  { date:'2027-01-18', title:'IBM: AI Foundations for Everyone – Part 1' },
+  { date:'2027-01-19', title:'IBM: AI Foundations for Everyone – Part 2' },
+  { date:'2027-01-20', title:'Artificial Intelligence (AI) – Full Program – Day 1' },
+  { date:'2027-01-21', title:'Artificial Intelligence (AI) – Full Program – Day 2' },
+  { date:'2027-01-22', title:'Artificial Intelligence (AI) – Full Program – Day 3' },
+  { date:'2027-01-23', title:'Artificial Intelligence (AI) – Full Program – Day 4' },
+  { date:'2027-01-24', title:'Artificial Intelligence (AI) – Full Program – Day 5' },
+  { date:'2027-01-25', title:'Artificial Intelligence (AI) – Full Program – Day 6' },
+  { date:'2027-01-26', title:'Understanding AI Landscape (1.5h) + Intro to LLMs (1h)' },
+  { date:'2027-01-27', title:'Google: Introduction to Generative AI + Google: Introduction to LLMs' },
+  { date:'2027-01-28', title:'Intro to Generative AI (DeepLearning.AI)' },
+  { date:'2027-01-29', title:'Google Generative AI Fundamentals Badge – Day 1' },
+  { date:'2027-01-30', title:'Google Generative AI Fundamentals Badge – Day 2' },
+  { date:'2027-01-31', title:'Google Generative AI Fundamentals Badge – Day 3' },
+  { date:'2027-02-01', title:'Azure OpenAI: Build GPT Solutions – Day 1' },
+  { date:'2027-02-02', title:'Azure OpenAI: Build GPT Solutions – Day 2' },
+  { date:'2027-02-03', title:'Azure OpenAI: Build GPT Solutions – Day 3' },
+  { date:'2027-02-04', title:'Google Cloud: Applied Generative AI Engineering – Day 1' },
+  { date:'2027-02-05', title:'Google Cloud: Applied Generative AI Engineering – Day 2' },
+  { date:'2027-02-06', title:'Google Cloud: Applied Generative AI Engineering – Day 3' },
+  { date:'2027-02-07', title:'AI Interactive — Day 1 (2h)' },
+  { date:'2027-02-08', title:'AI Interactive — Day 2 (2h)' },
+  { date:'2027-02-09', title:'AI Interactive — Day 3 (1h) + First Looks at Emerging Technology (1h)' },
+  { date:'2027-02-10', title:'Foundations of Generative AI — Day 1 (2h)' },
+  { date:'2027-02-11', title:'GenAI for Information Workers — Day 1 (2h)' },
+  { date:'2027-02-12', title:'GenAI for Information Workers — Day 2 (2h)' },
+  { date:'2027-02-13', title:'GenAI for Information Workers — Day 3 (1h)' },
+  { date:'2027-02-14', title:'GenAI for Technologists & Developers — Day 1 (2h)' },
+  { date:'2027-02-15', title:'GenAI for Technologists & Developers — Day 2 (2h)' },
+  { date:'2027-02-16', title:'GenAI for Technologists & Developers — Day 3 (2h)' },
+  { date:'2027-02-17', title:'GenAI for Technologists & Developers — Day 4 (2h)' },
+  { date:'2027-02-18', title:'GenAI Intro & Overview – Day 1 (2h)' },
+  { date:'2027-02-19', title:'GenAI Intro & Overview – Day 2 (2h)' },
+  { date:'2027-02-20', title:'GenAI Intro & Overview – Day 3 (2h)' },
+  { date:'2027-02-21', title:'GenAI Intro & Overview – Day 4 (2h)' },
+  { date:'2027-02-22', title:'GenAI Intro & Overview – Day 5 (2h)' },
+  { date:'2027-02-23', title:'GenAI Intro & Overview – Day 6 (2h)' },
+  { date:'2027-02-24', title:'GenAI Intro & Overview – Day 7 (1h) + Generative AI Pitfalls (1h)' },
+  { date:'2027-02-25', title:'Introduction to ChatGPT – Day 1' },
+  { date:'2027-02-26', title:'Introduction to ChatGPT – Day 2' },
+  { date:'2027-02-27', title:'Introduction to ChatGPT – Day 3' },
+  { date:'2027-02-28', title:'Introduction to ChatGPT – Day 4' },
+  { date:'2027-03-01', title:'Introduction to ChatGPT – Day 5' },
+  { date:'2027-03-02', title:'IT Automation – Day 1 (2h)' },
+  { date:'2027-03-03', title:'IT Automation – Day 2 (2h)' },
+  { date:'2027-03-04', title:'IT Automation – Day 3 (2h)' },
+  { date:'2027-03-05', title:'IT Automation – Day 4 (2h)' },
+  { date:'2027-03-06', title:'IT Automation – Day 5 (1h) + Midjourney for Marketing – Day 1 (1h)' },
+  { date:'2027-03-07', title:'Midjourney for Marketing – Day 2 (2h)' },
+  { date:'2027-03-08', title:'Prompt Engineering for Developers (DeepLearning.AI)' },
+  { date:'2027-03-09', title:'Microsoft: Prompt Engineering Fundamentals' },
+  { date:'2027-03-10', title:'DeepLearning.AI LLM Concepts Bundle – Day 1' },
+  { date:'2027-03-11', title:'DeepLearning.AI LLM Concepts Bundle – Day 2 (Vector Databases: LangChain + Chroma)' },
+  { date:'2027-03-12', title:'LangChain for LLM App Development – Day 1' },
+  { date:'2027-03-13', title:'LangChain for LLM App Development – Day 2' },
+  { date:'2027-03-14', title:'LangChain for LLM App Development – Day 3' },
+  { date:'2027-03-15', title:'LangChain for LLM App Development – Day 4' },
+  { date:'2027-03-16', title:'LangChain – Day 1 (2h)' },
+  { date:'2027-03-17', title:'LangChain – Day 2 (2h)' },
+  { date:'2027-03-18', title:'LangChain – Day 3 (2h)' },
+  { date:'2027-03-19', title:'LangChain – Day 4 (1h) + LLMs in the Cloud – Day 1 (1h)' },
+  { date:'2027-03-20', title:'LLMs in the Cloud – Day 2 (2h)' },
+  { date:'2027-03-21', title:'LLMs in the Cloud – Day 3 (2h)' },
+  { date:'2027-03-22', title:'LLMs in the Cloud – Day 4 (2h)' },
+  { date:'2027-03-23', title:'LLMs in the Cloud – Day 5 (2h)' },
+  { date:'2027-03-24', title:'LLMs in the Cloud – Day 6 (2h)' },
+  { date:'2027-03-25', title:'LLMs in the Cloud – Day 7 (2h)' },
+  { date:'2027-03-26', title:'LLMs in the Cloud – Day 8 (2h)' },
+  { date:'2027-03-27', title:'LLMs in the Cloud – Day 9 (2h)' },
+  { date:'2027-03-28', title:'LLMs in the Cloud – Day 10 (2h)' },
+  { date:'2027-03-29', title:'Building Agentic AI (DeepLearning.AI) – Day 1' },
+  { date:'2027-03-30', title:'Building Agentic AI (DeepLearning.AI) – Day 2' },
+  { date:'2027-03-31', title:'Building Agentic AI (DeepLearning.AI) – Day 3' },
+  { date:'2027-04-01', title:'Agentic AI Mastery – Day 1' },
+  { date:'2027-04-02', title:'Agentic AI Mastery – Day 2' },
+  { date:'2027-04-03', title:'Agentic AI Mastery – Day 3' },
+  { date:'2027-04-04', title:'Google: Introduction to Machine Learning' },
+  { date:'2027-04-05', title:'Microsoft ML Crash Course – Day 1' },
+  { date:'2027-04-06', title:'Microsoft ML Crash Course – Day 2' },
+  { date:'2027-04-07', title:'Microsoft ML Crash Course – Day 3' },
+  { date:'2027-04-08', title:'Microsoft ML Crash Course – Day 4' },
+  { date:'2027-04-09', title:'Kaggle: Intro to Machine Learning – Day 1' },
+  { date:'2027-04-10', title:'Kaggle: Intro to Machine Learning – Day 2' },
+  { date:'2027-04-11', title:'Kaggle: Intro to Machine Learning – Day 3' },
+  { date:'2027-04-12', title:'Kaggle: Intro to Deep Learning – Day 1' },
+  { date:'2027-04-13', title:'Kaggle: Intro to Deep Learning – Day 2' },
+  { date:'2027-04-14', title:'Kaggle: Intermediate ML – Day 1' },
+  { date:'2027-04-15', title:'Kaggle: Intermediate ML – Day 2' },
+  { date:'2027-04-16', title:'Kaggle: Intermediate ML – Day 3' },
+  { date:'2027-04-17', title:'Google ML Crash Course – Day 1' },
+  { date:'2027-04-18', title:'Google ML Crash Course – Day 2' },
+  { date:'2027-04-19', title:'Google ML Crash Course – Day 3' },
+  { date:'2027-04-20', title:'Google ML Crash Course – Day 4' },
+  { date:'2027-04-21', title:'Google ML Crash Course – Day 5' },
+  { date:'2027-04-22', title:'Azure ML – Build ML Solutions – Day 1' },
+  { date:'2027-04-23', title:'Azure ML – Build ML Solutions – Day 2' },
+  { date:'2027-04-24', title:'Azure ML – Build ML Solutions – Day 3' },
+  { date:'2027-04-25', title:'Azure ML – Build ML Solutions – Day 4' },
+  { date:'2027-04-26', title:'NVIDIA: Fundamentals of Accelerated Computing – Day 1' },
+  { date:'2027-04-27', title:'NVIDIA: Fundamentals of Accelerated Computing – Day 2' },
+  { date:'2027-04-28', title:'NVIDIA: Fundamentals of Deep Learning – Day 1' },
+  { date:'2027-04-29', title:'NVIDIA: Fundamentals of Deep Learning – Day 2' },
+  { date:'2027-04-30', title:'NVIDIA: Fundamentals of Deep Learning – Day 3' },
+  { date:'2027-05-01', title:'Fast.ai: Practical Deep Learning for Coders – Day 1' },
+  { date:'2027-05-02', title:'Fast.ai: Practical Deep Learning for Coders – Day 2' },
+  { date:'2027-05-03', title:'Fast.ai: Practical Deep Learning for Coders – Day 3' },
+  { date:'2027-05-04', title:'Fast.ai: Practical Deep Learning for Coders – Day 4' },
+  { date:'2027-05-05', title:'IBM: Deep Learning with PyTorch – Day 1' },
+  { date:'2027-05-06', title:'IBM: Deep Learning with PyTorch – Day 2' },
+  { date:'2027-05-07', title:'IBM: Deep Learning with PyTorch – Day 3' },
+  { date:'2027-05-08', title:'Kaggle: Computer Vision + Kaggle: NLP – Day 1' },
+  { date:'2027-05-09', title:'Kaggle: Computer Vision + Kaggle: NLP – Day 2' },
+  { date:'2027-05-10', title:'Kaggle: Computer Vision + Kaggle: NLP – Day 3' },
+  { date:'2027-05-11', title:'No/Low Code ML – Day 1 (2h)' },
+  { date:'2027-05-12', title:'No/Low Code ML – Day 2 (2h)' },
+  { date:'2027-05-13', title:'No/Low Code ML – Day 3 (2h)' },
+  { date:'2027-05-14', title:'No/Low Code ML – Day 4 (2h)' },
+  { date:'2027-05-15', title:'No/Low Code ML – Day 5 (2h)' },
+  { date:'2027-05-16', title:'No/Low Code ML – Day 6 (2h)' },
+  { date:'2027-05-17', title:'No/Low Code ML – Day 7 (2h)' },
+  { date:'2027-05-18', title:'No/Low Code ML – Day 8 (2h)' },
+  { date:'2027-05-19', title:'No/Low Code ML – Day 9 (2h)' },
+  { date:'2027-05-20', title:'No/Low Code ML – Day 10 (2h)' },
 ];
 
 let aiDone = {};
@@ -2171,7 +2181,7 @@ function renderAiList(scrollToToday) {
   const list = document.getElementById('ai-list');
   list.innerHTML = '';
   const today = todayDateStr();
-  const doneCount = Object.values(aiDone).filter(Boolean).length;
+  const doneCount = AI_LESSONS.filter(l => aiDone[l.date]).length;
   const remaining = AI_LESSONS.length - doneCount;
   const todayLesson = getTodayAiLesson();
   document.getElementById('ai-training-sub').textContent =
@@ -3056,10 +3066,8 @@ function calCollapsedKey() { return 'gw-cal-collapsed'; }
 
 function applyCalendarCollapsed(collapsed) {
   document.getElementById('cal-panel').classList.toggle('collapsed', collapsed);
-  document.getElementById('cal-collapse-icon').textContent = collapsed ? '›' : '‹';
+  document.getElementById('cal-collapse-icon').textContent = collapsed ? '▾' : '▴';
   document.getElementById('cal-collapse-handle').title = collapsed ? 'Expand calendar' : 'Collapse calendar';
-  // With the calendar gone, let Food Log absorb the freed space instead of leaving it empty.
-  document.getElementById('food-panel').style.flex = collapsed ? '1' : '0 0 460px';
 }
 
 function toggleCalendarCollapse() {
