@@ -425,7 +425,7 @@ body {
 .ev-modal h3 { margin: 6px 0 2px; font-size: 18px; font-weight: 600; }
 .ev-modal-kind { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--evc); font-family: 'DM Mono', monospace; }
 .ev-modal-date { font-size: 12px; color: var(--text3); font-family: 'DM Mono', monospace; margin-bottom: 10px; }
-.ev-modal p { font-size: 13px; line-height: 1.55; color: var(--text2); margin: 0 0 10px; }
+.ev-modal p { font-size: 13px; line-height: 1.55; color: var(--text2); margin: 0 0 10px; white-space: pre-line; }
 .ev-modal-warn { color: #fbbf24 !important; font-size: 12px !important; }
 .ev-modal-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .ev-modal-links a { display: inline-block; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--evc); color: var(--text); text-decoration: none; font-size: 12px; background: color-mix(in srgb, var(--evc) 16%, transparent); }
@@ -1074,6 +1074,21 @@ body {
   font-size: 13px;
   font-family: 'DM Mono', monospace;
 }
+/* AI events tab (feed: seattleaievents.com) */
+.aiev-controls { display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--text2); padding: 0 20px 10px; flex-wrap: wrap; }
+.aiev-controls select { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 12px; }
+.aiev-list { padding: 0 20px 16px; display: flex; flex-direction: column; }
+.aiev-day { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text3); margin: 14px 0 6px; }
+.aiev-row { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.aiev-main { min-width: 0; }
+.aiev-main a { color: var(--text); text-decoration: none; font-size: 13px; font-weight: 500; }
+.aiev-main a:hover { text-decoration: underline; }
+.aiev-meta { font-size: 11px; color: var(--text2); margin-top: 3px; line-height: 1.45; }
+.aiev-add { flex-shrink: 0; background: rgba(45,212,191,0.12); border: 1px solid rgba(45,212,191,0.35); color: #2dd4bf; border-radius: 6px; padding: 5px 10px; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.aiev-add.added { background: transparent; color: var(--text2); border-color: var(--border); }
+.aiev-credit { font-size: 11px; color: var(--text3); padding: 8px 20px 16px; }
+.aiev-credit a { color: var(--text2); }
+
 .cd-add-section {
   padding: 12px 18px;
   border-top: 1px solid var(--border);
@@ -1589,6 +1604,7 @@ body {
         <button class="workspace-tab active" data-tab="calendar" onclick="switchWorkspaceTab('calendar')">📅 Calendar</button>
         <button class="workspace-tab" data-tab="wisdom" onclick="switchWorkspaceTab('wisdom')">💡 Wisdom</button>
         <button class="workspace-tab" data-tab="countdown" onclick="switchWorkspaceTab('countdown')">⏳ Countdowns</button>
+        <button class="workspace-tab" data-tab="aievents" onclick="switchWorkspaceTab('aievents')">🤖 AI Events</button>
         <button class="workspace-tab" data-tab="map" onclick="switchWorkspaceTab('map')">🌍 World Map</button>
         <button class="workspace-tab" data-tab="wheel" onclick="switchWorkspaceTab('wheel')">🎡 Wheel</button>
         <button class="workspace-tab" data-tab="review" onclick="switchWorkspaceTab('review')">📝 Daily Review</button>
@@ -1658,6 +1674,23 @@ body {
           </div>
           <button class="next-ep-btn" style="align-self:flex-end" onclick="addCountdown()">+ Add</button>
         </div>
+      </div>
+
+      <!-- AI Events tab -->
+      <div class="workspace-tab-content" id="tab-aievents" style="display:none">
+        <div class="workspace-tab-header" style="padding:16px 20px 0">
+          <div>
+            <div class="workspace-tab-title">🤖 Seattle AI Events</div>
+            <div class="workspace-tab-sub" id="aiev-sub">Pick the ones you'll go to and add them to the calendar</div>
+          </div>
+          <button class="next-ep-btn" onclick="loadAIEvents(true)">Refresh</button>
+        </div>
+        <div class="aiev-controls">
+          <label>Type <select id="aiev-type" onchange="renderAIEvents()"><option value="">All</option></select></label>
+          <label><input type="checkbox" id="aiev-online" onchange="renderAIEvents()" /> Include online</label>
+        </div>
+        <div class="aiev-list" id="aiev-list"><div class="cd-empty">Loading…</div></div>
+        <div class="aiev-credit">Listings from <a href="https://www.seattleaievents.com" target="_blank" rel="noopener noreferrer">Seattle AI Events</a>. Confirm details with the organizer.</div>
       </div>
 
       <!-- World Map tab -->
@@ -2557,13 +2590,14 @@ function monthDayNoteKey(dateObj) {
 }
 
 // ── Month-view events (color-coded chips with an x to remove) ──
-// kinds: r = Renton, s = Seattle, o = elsewhere, t = to-do, h = holiday. q = unconfirmed (dashed).
+// kinds: r = Renton, s = Seattle, o = elsewhere, t = to-do, h = holiday, a = AI event (from the AI Events tab). q = unconfirmed (dashed).
 const EVENT_KINDS = {
   r: { label:'Renton',    color:'#4ade80' },
   s: { label:'Seattle',   color:'#60a5fa' },
   o: { label:'Elsewhere', color:'#fbbf24' },
   t: { label:'To-do',     color:'#c084fc' },
   h: { label:'Holiday',   color:'#f472b6' },
+  a: { label:'AI event',  color:'#2dd4bf' },
 };
 const DEC_2026_PLAN = {
   1:  [['r','Providence Toastmasters 12p',1]],
@@ -2632,7 +2666,9 @@ const EVENT_INFO = [
 function infoForEvent(text) { return EVENT_INFO.find(i => i.re.test(text)) || null; }
 
 function openEventModal(ev, dateKey) {
-  const info = infoForEvent(ev.text);
+  const info = ev.kind === 'a'
+    ? { title: ev.title || ev.text, desc: ev.desc || 'No description saved for this item.', url: ev.url || null, label: 'Event page', url2: ev.feedUrl || null, label2: 'Seattle AI Events listing' }
+    : infoForEvent(ev.text);
   const kind = EVENT_KINDS[ev.kind] || EVENT_KINDS.o;
   const [y, m, d] = dateKey.split('-').map(Number);
   const dateLabel = new Date(y, m, d).toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' });
@@ -3042,7 +3078,7 @@ function loadCalendarCollapsed() {
 }
 
 // ── Workspace tabs (calendar panel doubles as a tab host for Wisdom, Countdowns, etc.) ──
-const WORKSPACE_TABS = ['calendar','wisdom','countdown','map','wheel','review','nutrients','whatsnext'];
+const WORKSPACE_TABS = ['calendar','wisdom','countdown','aievents','map','wheel','review','nutrients','whatsnext'];
 
 function switchWorkspaceTab(tabId) {
   WORKSPACE_TABS.forEach(id => {
@@ -3058,6 +3094,7 @@ function switchWorkspaceTab(tabId) {
 
   if(tabId === 'wisdom') openQuote();
   else if(tabId === 'countdown') openCountdown();
+  else if(tabId === 'aievents') loadAIEvents();
   else if(tabId === 'map') openMapModal();
   else if(tabId === 'wheel') openWheel();
   else if(tabId === 'review') openReview();
@@ -3948,6 +3985,136 @@ function refreshMapColors() {
     return fillDefault;
   });
 }
+// ── AI Events (Seattle AI Events JSON feed; it sends Access-Control-Allow-Origin: *) ──
+// Nothing is added to the calendar automatically: each event has an "Add to calendar" button.
+const AI_EVENTS_FEED = 'https://www.seattleaievents.com/api/events/feed.json';
+const AI_EVENTS_CACHE_KEY = 'gw-ai-events-cache-v1';
+const AI_EVENTS_CACHE_MS = 3 * 60 * 60 * 1000;
+let aiEventItems = null;
+
+async function loadAIEvents(force) {
+  const list = document.getElementById('aiev-list');
+  if(!force && aiEventItems) return renderAIEvents();
+  if(!force) {
+    try {
+      const c = JSON.parse(localStorage.getItem(AI_EVENTS_CACHE_KEY) || 'null');
+      if(c && Date.now() - c.at < AI_EVENTS_CACHE_MS && Array.isArray(c.items)) { aiEventItems = c.items; return renderAIEvents(); }
+    } catch(e) {}
+  }
+  list.innerHTML = '<div class="cd-empty">Loading…</div>';
+  try {
+    const res = await fetch(AI_EVENTS_FEED);
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    aiEventItems = (data.items || []).filter(i => i && i._event && i._event.starts_at);
+    try { localStorage.setItem(AI_EVENTS_CACHE_KEY, JSON.stringify({ at: Date.now(), items: aiEventItems })); } catch(e) {}
+    renderAIEvents();
+  } catch(err) {
+    console.error('AI events feed:', err);
+    list.innerHTML = '<div class="cd-empty">Could not load AI events. Try Refresh.</div>';
+  }
+}
+
+function aiSafeUrl(u) { return typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null; }
+function aiEventCalId(item) { return 'aiev-' + String(item.id || item.url || item.title).replace(/[^a-z0-9-]/gi, '-'); }
+function aiDateFromIso(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); }
+function aiEventDateKey(item) { return evDateKey(aiDateFromIso(item._event.starts_at)); }
+function aiEventInCalendar(item) {
+  return (monthEvents[aiEventDateKey(item)] || []).some(e => e.id === aiEventCalId(item));
+}
+
+function toggleAIEventInCalendar(item) {
+  const dk = aiEventDateKey(item);
+  const id = aiEventCalId(item);
+  if(aiEventInCalendar(item)) {
+    monthEvents[dk] = monthEvents[dk].filter(e => e.id !== id);
+    if(!monthEvents[dk].length) delete monthEvents[dk];
+  } else {
+    const e = item._event;
+    const time = e.display_schedule && e.time_status !== 'not-published' ? ' ' + e.display_schedule.split(' (')[0].replace(/ PT$/, '') : '';
+    const multi = e.ends_at && e.ends_at !== e.starts_at ? ` (through ${aiDateFromIso(e.ends_at).toLocaleDateString('en-US', { month:'short', day:'numeric' })})` : '';
+    const desc = [item.summary, e.location_name && 'Where: ' + e.location_name, e.cost_text, e.organizer_name && 'Organizer: ' + e.organizer_name]
+      .filter(Boolean).join('\n');
+    (monthEvents[dk] = monthEvents[dk] || []).push({
+      id, kind: 'a', q: false,
+      text: item.title + time + multi,
+      title: item.title,
+      desc,
+      url: aiSafeUrl(e.official_url) || aiSafeUrl(e.registration_url),
+      feedUrl: aiSafeUrl(item.url),
+    });
+  }
+  saveMonthEvents();
+  renderCalendar();
+  renderAIEvents();
+}
+
+function renderAIEvents() {
+  const list = document.getElementById('aiev-list');
+  if(!aiEventItems) return;
+  const typeSel = document.getElementById('aiev-type');
+  const types = [...new Set(aiEventItems.map(i => i._event.event_type).filter(Boolean))].sort();
+  if(typeSel.options.length !== types.length + 1) {
+    const cur = typeSel.value;
+    typeSel.replaceChildren(new Option('All', ''), ...types.map(t => new Option(t[0].toUpperCase() + t.slice(1), t)));
+    typeSel.value = types.includes(cur) ? cur : '';
+  }
+  const type = typeSel.value;
+  const online = document.getElementById('aiev-online').checked;
+  const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local
+  const upcoming = aiEventItems
+    .filter(i => (i._event.ends_at || i._event.starts_at) >= today)
+    .filter(i => i._event.event_status !== 'cancelled')
+    .filter(i => online || !i._event.is_online)
+    .filter(i => !type || i._event.event_type === type)
+    .sort((a, b) => a._event.starts_at.localeCompare(b._event.starts_at));
+
+  document.getElementById('aiev-sub').textContent =
+    `${upcoming.length} upcoming · ${upcoming.filter(aiEventInCalendar).length} on your calendar`;
+  if(!upcoming.length) { list.innerHTML = '<div class="cd-empty">No upcoming events match.</div>'; return; }
+
+  const nodes = [];
+  let lastDay = '';
+  upcoming.forEach(item => {
+    const e = item._event;
+    const day = e.starts_at < today ? today : e.starts_at;
+    if(day !== lastDay) {
+      lastDay = day;
+      const h = document.createElement('div');
+      h.className = 'aiev-day';
+      h.textContent = day === today ? 'Today' : aiDateFromIso(day).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
+      nodes.push(h);
+    }
+    const row = document.createElement('div');
+    row.className = 'aiev-row';
+    const main = document.createElement('div');
+    main.className = 'aiev-main';
+    const link = document.createElement('a');
+    const url = aiSafeUrl(e.official_url) || aiSafeUrl(item.url);
+    if(url) link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = item.title;
+    const meta = document.createElement('div');
+    meta.className = 'aiev-meta';
+    const range = e.ends_at && e.ends_at !== e.starts_at
+      ? `${aiDateFromIso(e.starts_at).toLocaleDateString('en-US', { month:'short', day:'numeric' })} – ${aiDateFromIso(e.ends_at).toLocaleDateString('en-US', { month:'short', day:'numeric' })}` : '';
+    meta.textContent = [range, e.display_schedule, e.is_online ? 'Online' : e.location_name, e.event_type, e.is_free ? 'Free' : (typeof e.price === 'string' || typeof e.price === 'number' ? String(e.price) : '')]
+      .filter(Boolean).join(' · ');
+    main.append(link, meta);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const added = aiEventInCalendar(item);
+    btn.className = 'aiev-add' + (added ? ' added' : '');
+    btn.textContent = added ? '✓ On calendar' : '+ Add to calendar';
+    btn.title = added ? 'Remove from calendar' : 'Add to calendar on ' + e.starts_at;
+    btn.onclick = () => toggleAIEventInCalendar(item);
+    row.append(main, btn);
+    nodes.push(row);
+  });
+  list.replaceChildren(...nodes);
+}
+
 // ── Countdowns ──
 let countdowns = [];
 
