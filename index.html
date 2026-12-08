@@ -2607,7 +2607,7 @@ const DEC_2026_PLAN = {
   4:  [['s','Philosophy club 7:30p'],['r','Open mic, Maple Valley 7:30p',1]],
   5:  [['r','Toastmasters 10:10a']],
   7:  [['s','Improv drop-in 6p']],
-  8:  [['t','Check NSC public speaking class']],
+  8:  [['t','Check RTC public speaking class']],
   9:  [['t','Check Town Hall and UW lectures']],
   10: [['t','Check INCOSE Seattle events']],
   11: [['s','Philosophy club 7:30p']],
@@ -2658,7 +2658,7 @@ const EVENT_INFO = [
   { re:/elliott bay/i, title:'Elliott Bay Book Company author event', desc:'The Capitol Hill bookstore hosts near-daily author readings and conversations, mostly free. Pick one on a night that suits you and ask a question in the Q&A.', url:'https://www.elliottbaybook.com/events', label:'Event calendar' },
   { re:/drama club/i, title:'Grown-Up Drama Club (UHeights Center)', desc:'A class that combines improv, personal storytelling and drama games, pitched as building confidence and public speaking. I do not know its weekday, so check the site.', url:'https://www.uheightscenter.org/upcoming-events/grown-up-drama-club', label:'UHeights Center' },
   { re:/museum of flight/i, title:'Museum of Flight volunteers', desc:'To-do: email the volunteer office. The museum has a docent program where volunteers talk with visitors about the exhibits, a steady way to practice explaining things to people.', url:'https://www.museumofflight.org/about/volunteer-opportunities', label:'Volunteer opportunities' },
-  { re:/nsc public speaking/i, title:'NSC public speaking class', desc:'To-do: check whether North Seattle College offers an introductory public speaking course next term, and the schedule and cost.', url:'https://northseattle.edu/', label:'North Seattle College' },
+  { re:/(rtc|nsc) public speaking/i, title:'RTC public speaking class', desc:'To-do: check whether Renton Technical College offers a public speaking or communication course next quarter, and the schedule and cost.', url:'https://rtc.edu/academics/general-education/Communication.php', label:'RTC Communication courses' },
   { re:/town hall and uw/i, title:'Town Hall Seattle and UW public lectures', desc:'To-do: browse upcoming talks. Town Hall hosts talks and conversations in Seattle, and UW runs free public lectures. Good low-pressure rooms full of people.', url:'https://townhallseattle.org/', label:'Town Hall Seattle', url2:'https://www.washington.edu/lectures/events/', label2:'UW public lectures' },
   { re:/incose/i, title:'INCOSE Seattle events', desc:'To-do: check the Seattle metro chapter calendar for December meetings. A professional crowd where your systems engineering background is the conversation starter.', url:'https://seattle.incose.org/', label:'INCOSE Seattle Metro Chapter' },
   { re:/ai tinkerers/i, title:'AI Tinkerers Seattle', desc:'To-do: check dates. An in-person community of AI builders that hosts demo nights and hack sessions.', url:'https://seattle.aitinkerers.org/', label:'AI Tinkerers Seattle' },
@@ -2815,6 +2815,14 @@ function loadMonthEvents() {
       });
       localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
       localStorage.setItem('gw-rm-chess-1202', '1');
+    }
+    // one-time rename (2026-12-07): NSC was too far away; check Renton Technical College instead
+    if(localStorage.getItem('gw-nsc-to-rtc-1207') !== '1') {
+      Object.values(monthEvents).forEach(list => list.forEach(e => {
+        if(/nsc public speaking/i.test(e.text || '')) e.text = e.text.replace(/nsc/i, 'RTC');
+      }));
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-nsc-to-rtc-1207', '1');
     }
     // one-time cleanup (2026-12-03): remove all board game night events
     if(localStorage.getItem('gw-rm-boardgames-1203') !== '1') {
