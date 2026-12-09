@@ -2604,24 +2604,22 @@ const EVENT_KINDS = {
 const DEC_2026_PLAN = {
   1:  [['r','Providence Toastmasters 12p',1]],
   2:  [['t','Email Museum of Flight volunteers']],
-  4:  [['s','Philosophy club 7:30p'],['r','Open mic, Maple Valley 7:30p',1]],
+  4:  [['r','Open mic, Maple Valley 7:30p',1]],
   5:  [['r','Toastmasters 10:10a']],
   7:  [['s','Improv drop-in 6p']],
   8:  [['t','Check RTC public speaking class']],
-  9:  [['t','Check Town Hall and UW lectures']],
+  9:  [['t','Check Town Hall and UW lectures'],['s','Practical Philosophy 6:30p']],
   10: [['t','Check INCOSE Seattle events']],
-  11: [['s','Philosophy club 7:30p']],
   12: [['r','Friends and Fun outing',1]],
   13: [['o','Burien Makerspace open house (date?)',1]],
   14: [['s','Improv drop-in 6p']],
   15: [['r','Providence Toastmasters 12p',1],['t','Check AI Tinkerers dates']],
   16: [['s','AI build night (date?)',1]],
   17: [['t','Check Science and Astronomy on Tap']],
-  18: [['s','Philosophy club 7:30p']],
   19: [['r','Toastmasters 10:10a'],['r','Robotics Society meeting',1]],
   21: [['s','Improv drop-in 6p']],
   22: [['s','Elliott Bay author event (pick one)']],
-  23: [['s','Grown-Up Drama Club (day?)',1]],
+  23: [['s','Grown-Up Drama Club (day?)',1],['s','Practical Philosophy 6:30p',1]],
   24: [['h','Christmas Eve']],
   25: [['h','Christmas Day']],
   28: [['s','Improv drop-in 6p']],
@@ -2633,22 +2631,20 @@ const JAN_2027_PLAN = {
   2:  [['r','Toastmasters 10:10a']],
   4:  [['s','Improv drop-in 6p']],
   5:  [['r','Providence Toastmasters 12p']],
-  8:  [['s','Philosophy club 7:30p']],
+  6:  [['s','Practical Philosophy 6:30p',1]],
   11: [['s','Improv drop-in 6p']],
-  15: [['s','Philosophy club 7:30p']],
   16: [['r','Toastmasters 10:10a']],
   18: [['s','Improv drop-in 6p']],
   19: [['r','Providence Toastmasters 12p']],
-  22: [['s','Philosophy club 7:30p']],
+  20: [['s','Practical Philosophy 6:30p',1]],
   25: [['s','Improv drop-in 6p']],
-  29: [['s','Philosophy club 7:30p']],
 };
 // ── Activity info shown in the click-through modal ──
 // Links are pages found while researching; "closest" means no dedicated site was found.
 const EVENT_INFO = [
   { re:/providence toastmasters/i, title:'Providence Toastmasters', desc:'A Toastmasters club that meets on lunch hours (listed as 1st and 3rd Tuesdays, noon to 1). Members give short prepared speeches and impromptu "table topics", with feedback from the group. Confirm whether it meets in person and is open to guests.', url:'https://www.toastmasters.org/Find-a-Club/07535652-providence-toastmasters', label:'Toastmasters club page' },
   { re:/^toastmasters/i, title:'Spotlight Toastmasters (South King County)', desc:'A friendly, open-to-anyone public speaking club. Guests can sit in for free. Meetings mix prepared speeches, impromptu speaking and evaluations, a low-pressure way to practice putting thoughts into words.', url:'https://www.toastmasters.org/Find-a-Club/00654507-spotlight-toastmasters', label:'Club page' },
-  { re:/philosophy club/i, title:'Seattle Philosophy Club', desc:'A Meetup group that holds open discussions on philosophical questions. Good for practicing explaining abstract ideas to strangers in plain words.', url:'https://www.meetup.com/seattle-philosophy-club/', label:'Meetup group' },
+  { re:/practical philosophy/i, title:'Practical Philosophy Club (Seattle)', desc:'A free discussion group that meets every two weeks, usually Wednesdays 6:30 to 8:30pm at the WSECU U-District branch (1121 NE 45th St). Each meetup takes one topic and talks it through in small groups; no philosophy background or reading needed. Only Dec 9 is posted so far, so later dates (dashed) are a guess from the every-other-Wednesday pattern.', url:'https://www.meetup.com/practical-philosophy-club-seattle/events/316644608/', label:'Dec 9 meetup', url2:'https://www.meetup.com/practical-philosophy-club-seattle/', label2:'Meetup group' },
   { re:/improv drop-in/i, title:'Improv drop-in (Jet City Improv)', desc:'Beginner-friendly improv in Seattle where a facilitator guides the games. Built around talking with strangers and thinking on your feet, which fits practicing speaking without overthinking.', url:'https://www.jetcityimprov.org/classes.html', label:'Jet City Improv' },
   { re:/open mic/i, title:'Open mic, Maple Valley Creative Arts Center', desc:'An open mic that welcomes music, poetry, comedy and magic. You can watch first. The schedule has changed over the years, so call or check before going.', url:'https://www.covingtonreporter.com/life/maple-valley-creative-arts-center-to-hold-open-mic-thursday/', label:'News article (closest)' },
   { re:/friends and fun/i, title:'Friends and Fun outing', desc:'A Renton-area social group outing. There was no specific event yet, so look at the group calendar and pick one.', url:'https://www.meetup.com/find/us--wa--renton/', label:'Meetup, Renton (closest)' },
@@ -2823,6 +2819,22 @@ function loadMonthEvents() {
       }));
       localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
       localStorage.setItem('gw-nsc-to-rtc-1207', '1');
+    }
+    // one-time swap (2026-12-08): drop Seattle Philosophy Club, add Practical Philosophy Club
+    // (biweekly Wednesdays; Dec 9 is posted, the rest are unconfirmed)
+    if(localStorage.getItem('gw-practical-philosophy-1208') !== '1') {
+      Object.keys(monthEvents).forEach(dk => {
+        monthEvents[dk] = monthEvents[dk].filter(e => !/^philosophy club/i.test(e.text || ''));
+        if(!monthEvents[dk].length) delete monthEvents[dk];
+      });
+      [[2026, 11, 9, false], [2026, 11, 23, true], [2027, 0, 6, true], [2027, 0, 20, true]].forEach(([y, m, d, q]) => {
+        const dk = evDateKey(new Date(y, m, d));
+        const list = monthEvents[dk] = monthEvents[dk] || [];
+        if(!list.some(e => /practical philosophy/i.test(e.text || '')))
+          list.push({ id:`pphil-${y}${m + 1}${d}`, kind:'s', text:'Practical Philosophy 6:30p', q });
+      });
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-practical-philosophy-1208', '1');
     }
     // one-time cleanup (2026-12-03): remove all board game night events
     if(localStorage.getItem('gw-rm-boardgames-1203') !== '1') {
