@@ -2616,7 +2616,7 @@ const DEC_2026_PLAN = {
   15: [['r','Providence Toastmasters 12p',1],['t','Check AI Tinkerers dates']],
   16: [['s','AI build night (date?)',1]],
   17: [['t','Check Science and Astronomy on Tap']],
-  19: [['r','Toastmasters 10:10a'],['r','Robotics Society meeting',1]],
+  19: [['r','Toastmasters 10:10a']],
   21: [['s','Improv drop-in 6p']],
   22: [['s','Elliott Bay author event (pick one)']],
   23: [['s','Grown-Up Drama Club (day?)',1],['s','Practical Philosophy 6:30p',1]],
@@ -2650,7 +2650,6 @@ const EVENT_INFO = [
   { re:/friends and fun/i, title:'Friends and Fun outing', desc:'A Renton-area social group outing. There was no specific event yet, so look at the group calendar and pick one.', url:'https://www.meetup.com/find/us--wa--renton/', label:'Meetup, Renton (closest)' },
   { re:/makerspace/i, title:'Burien Makerspace open house', desc:'A monthly open house where curious people tour the space and members hang out. The listing I found was from 2024, so confirm it is still running and get the December date.', url:'https://www.discoverburien.org/makerspace-classes/2024/7/makerspace-open-house', label:'Discover Burien' },
   { re:/ai build night/i, title:'AI build night', desc:'A generic slot for Seattle AI hack nights and build nights, where people work on projects side by side and demo them. Look for a December date.', url:'https://seattle.aitinkerers.org/', label:'AI Tinkerers Seattle' },
-  { re:/robotics society/i, title:'Seattle Robotics Society meeting', desc:'A long-running club of robot builders and hobbyists with regular meetings and talks. Check the site for the current meeting format and location.', url:'https://www.seattlerobotics.org/', label:'Seattle Robotics Society' },
   { re:/elliott bay/i, title:'Elliott Bay Book Company author event', desc:'The Capitol Hill bookstore hosts near-daily author readings and conversations, mostly free. Pick one on a night that suits you and ask a question in the Q&A.', url:'https://www.elliottbaybook.com/events', label:'Event calendar' },
   { re:/drama club/i, title:'Grown-Up Drama Club (UHeights Center)', desc:'A class that combines improv, personal storytelling and drama games, pitched as building confidence and public speaking. I do not know its weekday, so check the site.', url:'https://www.uheightscenter.org/upcoming-events/grown-up-drama-club', label:'UHeights Center' },
   { re:/museum of flight/i, title:'Museum of Flight volunteers', desc:'To-do: email the volunteer office. The museum has a docent program where volunteers talk with visitors about the exhibits, a steady way to practice explaining things to people.', url:'https://www.museumofflight.org/about/volunteer-opportunities', label:'Volunteer opportunities' },
@@ -2835,6 +2834,15 @@ function loadMonthEvents() {
       });
       localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
       localStorage.setItem('gw-practical-philosophy-1208', '1');
+    }
+    // one-time cleanup (2026-12-08): remove all Robotics Society events
+    if(localStorage.getItem('gw-rm-robotics-1208') !== '1') {
+      Object.keys(monthEvents).forEach(dk => {
+        monthEvents[dk] = monthEvents[dk].filter(e => !/robotics society/i.test(e.text || ''));
+        if(!monthEvents[dk].length) delete monthEvents[dk];
+      });
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-rm-robotics-1208', '1');
     }
     // one-time cleanup (2026-12-03): remove all board game night events
     if(localStorage.getItem('gw-rm-boardgames-1203') !== '1') {
