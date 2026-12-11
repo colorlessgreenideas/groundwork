@@ -871,6 +871,17 @@ body {
   border-color: var(--hist);
   color: white;
 }
+.data-sync-btn {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.data-sync-btn:hover { background: rgba(255,255,255,0.12); }
 .modal-footer {
   padding: 10px 18px;
   border-top: 1px solid var(--border);
@@ -1572,6 +1583,32 @@ body {
       <div class="header-stat-label">Points</div>
       <div style="font-size:22px;font-weight:700;font-family:'DM Mono',monospace;color:var(--text);line-height:1" id="pts-earned">0</div>
       <div style="font-size:10px;color:var(--text3);font-family:'DM Mono',monospace;margin-top:2px" id="pts-total">/ 0</div>
+    </div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+    <button class="data-sync-btn" onclick="openDataSync()" title="Data sync to your private GitHub repo">☁</button>
+  </div>
+</div>
+
+<!-- Data Sync Modal -->
+<div class="modal-overlay" id="data-sync-modal" onclick="if(event.target.id==='data-sync-modal')closeDataSync()">
+  <div class="modal" style="width:420px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">☁ Data Sync</div>
+        <div class="modal-sub">Saves your data to your private repo</div>
+      </div>
+      <button class="modal-close" onclick="closeDataSync()">✕</button>
+    </div>
+    <div style="padding:20px 18px;display:flex;flex-direction:column;gap:12px">
+      <div class="review-label" style="padding:0">GitHub token (fine-grained, this repo only)</div>
+      <input class="review-input" style="width:100%;box-sizing:border-box" id="data-sync-token" type="password" placeholder="github_pat_..." autocomplete="off" />
+      <span style="font-size:11px;color:var(--text3);line-height:1.5">Kept only in this browser and never synced. Data goes to the private repo groundwork-data, never to this public repo. Syncs when the app opens, when you save a daily review, every 30 minutes while open, and when you press Sync now.</span>
+      <span style="font-size:11px;color:var(--text3);font-family:'DM Mono',monospace" id="data-sync-status"></span>
+    </div>
+    <div class="modal-footer">
+      <button class="next-ep-btn" onclick="saveDataSyncToken()">Save token</button>
+      <button class="next-ep-btn" onclick="syncDataNow(true)">Sync now</button>
     </div>
   </div>
 </div>
@@ -4621,6 +4658,7 @@ function initApp() {
   renderTasks();
   renderAdhocTags();
   updateProgress();
+  startDataSync();
 }
 
 if(checkAuth()) {
@@ -4859,6 +4897,7 @@ function saveReview() {
     document.getElementById('review-saved-txt').textContent = '✓ Saved';
     setTimeout(() => { document.getElementById('review-saved-txt').textContent = ''; }, 2000);
   } catch(e) {}
+  syncDataNow(false);
 }
 
 const MOOD_LABELS = { 1:'😞 Rough', 2:'😕 Meh', 3:'😐 OK', 4:'😊 Good', 5:'🔥 Crushed it' };
@@ -5257,6 +5296,124 @@ setInterval(() => {
   renderCalendar();
   checkDayChange();
 }, 60000);
+
+// ── Data Sync (private repo) ──
+// Copies this browser's Groundwork data to the PRIVATE repo below so Claude can read it.
+// The token and other secrets are never included, and nothing goes to this public repo.
+const DATA_SYNC_OWNER = 'colorlessgreenideas';
+const DATA_SYNC_REPO = 'groundwork-data';
+const DATA_SYNC_TOKEN_KEY = 'gw-data-sync-token';
+const DATA_SYNC_LAST_KEY = 'gw-data-sync-last';
+const DATA_SYNC_HASH_KEY = 'gw-data-sync-hash';
+const DATA_SYNC_SKIP = new Set([DATA_SYNC_TOKEN_KEY, DATA_SYNC_LAST_KEY, DATA_SYNC_HASH_KEY, AI_EVENTS_CACHE_KEY, PW_SESSION_KEY]);
+const DATA_SYNC_SECRET_RE = /token|pat\b|-pat|passphrase|password|auth|secret/i;
+let dataSyncBusy = false;
+let dataSyncTimer = null;
+
+function dataSyncSetStatus(msg, color) {
+  const el = document.getElementById('data-sync-status');
+  if(el) { el.textContent = msg; el.style.color = color || 'var(--text3)'; }
+}
+function openDataSync() {
+  document.getElementById('data-sync-token').value = localStorage.getItem(DATA_SYNC_TOKEN_KEY) || '';
+  const last = localStorage.getItem(DATA_SYNC_LAST_KEY);
+  dataSyncSetStatus(last ? `Last synced ${new Date(last).toLocaleString()}` : 'Not synced yet');
+  document.getElementById('data-sync-modal').classList.add('open');
+}
+function closeDataSync() {
+  document.getElementById('data-sync-modal').classList.remove('open');
+}
+function saveDataSyncToken() {
+  const t = document.getElementById('data-sync-token').value.trim();
+  if(t) localStorage.setItem(DATA_SYNC_TOKEN_KEY, t); else localStorage.removeItem(DATA_SYNC_TOKEN_KEY);
+  dataSyncSetStatus(t ? 'Token saved' : 'Token removed');
+  if(t) syncDataNow(true);
+}
+
+function gatherDataSnapshot() {
+  const keys = [];
+  for(let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if(!k || !(k.startsWith('jg-') || k.startsWith('gw-'))) continue;
+    if(DATA_SYNC_SKIP.has(k) || DATA_SYNC_SECRET_RE.test(k)) continue;
+    keys.push(k);
+  }
+  keys.sort();
+  const data = {};
+  keys.forEach(k => {
+    const v = localStorage.getItem(k);
+    try { data[k] = JSON.parse(v); } catch(e) { data[k] = v; }
+  });
+  return data;
+}
+
+function dataSyncHash(str) {
+  let h = 5381;
+  for(let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+  return String(h >>> 0) + ':' + str.length;
+}
+
+function dataSyncB64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for(let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+async function dataSyncPut(token, path, content, message) {
+  const url = `https://api.github.com/repos/${DATA_SYNC_OWNER}/${DATA_SYNC_REPO}/contents/${path}`;
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' };
+  let sha;
+  const getRes = await fetch(url, { headers, cache: 'no-store' });
+  if(getRes.ok) sha = (await getRes.json()).sha;
+  else if(getRes.status !== 404) throw new Error(`GitHub read failed (${getRes.status})`);
+  const body = { message, content: dataSyncB64(content) };
+  if(sha) body.sha = sha;
+  const putRes = await fetch(url, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if(!putRes.ok) throw new Error(`GitHub save failed (${putRes.status})`);
+}
+
+async function syncDataNow(force) {
+  const token = localStorage.getItem(DATA_SYNC_TOKEN_KEY);
+  if(!token) { if(force) dataSyncSetStatus('Add a token first', '#ef4444'); return false; }
+  if(dataSyncBusy) return false;
+  const data = gatherDataSnapshot();
+  const dataStr = JSON.stringify(data);
+  const hash = dataSyncHash(dataStr);
+  if(!force && localStorage.getItem(DATA_SYNC_HASH_KEY) === hash) return false;
+  dataSyncBusy = true;
+  dataSyncSetStatus('Syncing…');
+  try {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+    const snapshot = JSON.stringify({
+      exportedAt: now.toISOString(),
+      localDate: day,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      note: 'Keys ending in -YYYY-M-D use a 0-based month (Dec = 11).',
+      data,
+    }, null, 1);
+    await dataSyncPut(token, 'snapshots/latest.json', snapshot, `sync ${now.toISOString()}`);
+    await dataSyncPut(token, `snapshots/daily/${day}.json`, snapshot, `daily ${day}`);
+    localStorage.setItem(DATA_SYNC_HASH_KEY, hash);
+    localStorage.setItem(DATA_SYNC_LAST_KEY, now.toISOString());
+    dataSyncSetStatus(`Synced ${now.toLocaleString()}`, '#22c55e');
+    return true;
+  } catch(e) {
+    dataSyncSetStatus(`Sync failed: ${e.message}`, '#ef4444');
+    return false;
+  } finally {
+    dataSyncBusy = false;
+  }
+}
+
+function startDataSync() {
+  // Deferred: initApp can run before this part of the script has loaded.
+  setTimeout(() => {
+    syncDataNow(false);
+    if(!dataSyncTimer) dataSyncTimer = setInterval(() => syncDataNow(false), 30 * 60 * 1000);
+  }, 5000);
+}
 </script>
 </body>
 </html>
