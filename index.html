@@ -2639,7 +2639,6 @@ const EVENT_KINDS = {
   a: { label:'AI event',  color:'#2dd4bf' },
 };
 const DEC_2026_PLAN = {
-  1:  [['r','Providence Toastmasters 12p',1]],
   2:  [['t','Email Museum of Flight volunteers']],
   4:  [['r','Open mic, Maple Valley 7:30p',1]],
   5:  [['r','Toastmasters 10:10a']],
@@ -2650,7 +2649,7 @@ const DEC_2026_PLAN = {
   12: [['r','Friends and Fun outing',1]],
   13: [['o','Burien Makerspace open house (date?)',1]],
   14: [['s','Improv drop-in 6p']],
-  15: [['r','Providence Toastmasters 12p',1],['t','Check AI Tinkerers dates']],
+  15: [['t','Check AI Tinkerers dates']],
   16: [['s','AI build night (date?)',1]],
   17: [['t','Check Science and Astronomy on Tap']],
   19: [['r','Toastmasters 10:10a']],
@@ -2667,19 +2666,16 @@ const DEC_2026_PLAN = {
 const JAN_2027_PLAN = {
   2:  [['r','Toastmasters 10:10a']],
   4:  [['s','Improv drop-in 6p']],
-  5:  [['r','Providence Toastmasters 12p']],
   6:  [['s','Practical Philosophy 6:30p',1]],
   11: [['s','Improv drop-in 6p']],
   16: [['r','Toastmasters 10:10a']],
   18: [['s','Improv drop-in 6p']],
-  19: [['r','Providence Toastmasters 12p']],
   20: [['s','Practical Philosophy 6:30p',1]],
   25: [['s','Improv drop-in 6p']],
 };
 // ── Activity info shown in the click-through modal ──
 // Links are pages found while researching; "closest" means no dedicated site was found.
 const EVENT_INFO = [
-  { re:/providence toastmasters/i, title:'Providence Toastmasters', desc:'A Toastmasters club that meets on lunch hours (listed as 1st and 3rd Tuesdays, noon to 1). Members give short prepared speeches and impromptu "table topics", with feedback from the group. Confirm whether it meets in person and is open to guests.', url:'https://www.toastmasters.org/Find-a-Club/07535652-providence-toastmasters', label:'Toastmasters club page' },
   { re:/^toastmasters/i, title:'Spotlight Toastmasters (South King County)', desc:'A friendly, open-to-anyone public speaking club. Guests can sit in for free. Meetings mix prepared speeches, impromptu speaking and evaluations, a low-pressure way to practice putting thoughts into words.', url:'https://www.toastmasters.org/Find-a-Club/00654507-spotlight-toastmasters', label:'Club page' },
   { re:/practical philosophy/i, title:'Practical Philosophy Club (Seattle)', desc:'A free discussion group that meets every two weeks, usually Wednesdays 6:30 to 8:30pm at the WSECU U-District branch (1121 NE 45th St). Each meetup takes one topic and talks it through in small groups; no philosophy background or reading needed. Only Dec 9 is posted so far, so later dates (dashed) are a guess from the every-other-Wednesday pattern.', url:'https://www.meetup.com/practical-philosophy-club-seattle/events/316644608/', label:'Dec 9 meetup', url2:'https://www.meetup.com/practical-philosophy-club-seattle/', label2:'Meetup group' },
   { re:/improv drop-in/i, title:'Improv drop-in (Jet City Improv)', desc:'Beginner-friendly improv in Seattle where a facilitator guides the games. Built around talking with strangers and thinking on your feet, which fits practicing speaking without overthinking.', url:'https://www.jetcityimprov.org/classes.html', label:'Jet City Improv' },
@@ -2871,6 +2867,16 @@ function loadMonthEvents() {
       });
       localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
       localStorage.setItem('gw-practical-philosophy-1208', '1');
+    }
+    // one-time cleanup (2026-12-13): remove all Providence Toastmasters events
+    // (Spotlight Toastmasters, the plain "Toastmasters" entries, stays)
+    if(localStorage.getItem('gw-rm-providence-tm-1213') !== '1') {
+      Object.keys(monthEvents).forEach(dk => {
+        monthEvents[dk] = monthEvents[dk].filter(e => !/providence toastmasters/i.test(e.text || ''));
+        if(!monthEvents[dk].length) delete monthEvents[dk];
+      });
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-rm-providence-tm-1213', '1');
     }
     // one-time cleanup (2026-12-08): remove all Robotics Society events
     if(localStorage.getItem('gw-rm-robotics-1208') !== '1') {
