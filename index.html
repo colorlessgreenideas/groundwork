@@ -2868,6 +2868,34 @@ function loadMonthEvents() {
       localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
       localStorage.setItem('gw-practical-philosophy-1208', '1');
     }
+    // one-time add (2026-12-17): AI Tinkerers Seattle events listed on seattle.aitinkerers.org.
+    // Ids match the AI Events tab where the event is also in that feed, so it shows "On calendar".
+    if(localStorage.getItem('gw-ai-tinkerers-1217') !== '1') {
+      const approval = 'Free, but you must request a seat and get organizer approval.';
+      [
+        [2026, 11, 17, 'aiev-event-sea-ai-074', 'AI Tinkerers main track 5p', 'AI Tinkerers Seattle: Main Track',
+          'Lightning demos from people building agentic systems, showing code, traces, evaluations and failure cases. 5 to 9pm: food at 5, demos from 6:15, networking after.\nWhere: Foundations Seattle, 1605 Boylston Ave (Capitol Hill)\n' + approval,
+          'https://seattle.aitinkerers.org/p/ai-tinkerers-seattle-main-track-dec-17-5-9pm',
+          'https://www.seattleaievents.com/events/ai-tinkerers-seattle-main-track-dec-17-5-9pm-sea-ai-074'],
+        [2027, 0, 12, 'aiev-event-sea-ai-109', 'AI Tinkerers Dev Tools 6p', 'AI Tinkerers Seattle: AI Dev Tools Track',
+          'A monthly session of lightning demos on AI developer tools and workflows. 6 to 9pm.\nWhere: Thinkspace Seattle (exact details sent after you RSVP)\n' + approval,
+          'https://seattle.aitinkerers.org/p/ai-dev-tools-track-seattle-january-12',
+          'https://www.seattleaievents.com/events/ai-dev-tools-track-seattle-january-12-sea-ai-109'],
+        [2027, 0, 14, 'aiev-event-sea-ai-100', 'AI Tinkerers Physical AI 6p', 'AI Tinkerers Seattle: Physical AI',
+          'Live demos of AI running on robots, drones, wearables, sensors and other hardware. 6 to 9pm.\nWhere: Seattle, venue not published yet\n' + approval,
+          'https://seattle.aitinkerers.org/p/ai-tinkerers-seattle-physical-ai-embodiment-perception-physics-action',
+          'https://www.seattleaievents.com/events/ai-tinkerers-seattle-physical-ai-january-14th-sea-ai-100'],
+        [2027, 0, 19, 'aitink-women-in-ai-20270119', 'Women in AI builders 5p', 'AI Tinkerers Seattle: Women in AI Builders Track',
+          'Builders meetup with demos. 5 to 8pm: icebreaker from 5, demos 6 to 8.\nWhere: Lightspeed AI (venue shared with confirmed attendees)\n' + approval,
+          'https://seattle.aitinkerers.org/p/women-in-ai-builders-track-seattle-meetup-january-19th', null],
+      ].forEach(([y, m, d, id, text, title, desc, url, feedUrl]) => {
+        const dk = evDateKey(new Date(y, m, d));
+        const list = monthEvents[dk] = monthEvents[dk] || [];
+        if(!list.some(e => e.id === id)) list.push({ id, kind:'a', q:false, text, title, desc, url, feedUrl });
+      });
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-ai-tinkerers-1217', '1');
+    }
     // one-time cleanup (2026-12-13): remove all Providence Toastmasters events
     // (Spotlight Toastmasters, the plain "Toastmasters" entries, stays)
     if(localStorage.getItem('gw-rm-providence-tm-1213') !== '1') {
