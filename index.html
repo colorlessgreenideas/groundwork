@@ -1737,7 +1737,7 @@ body {
           <label id="aiev-showhidden-wrap" style="display:none"><input type="checkbox" id="aiev-showhidden" onchange="renderAIEvents()" /> Show removed (<span id="aiev-hidden-count">0</span>)</label>
         </div>
         <div class="aiev-list" id="aiev-list"><div class="cd-empty">Loading…</div></div>
-        <div class="aiev-credit">New AI Tinkerers events are added to your calendar automatically. Listings from <a href="https://www.seattleaievents.com" target="_blank" rel="noopener noreferrer">Seattle AI Events</a>. Confirm details with the organizer.</div>
+        <div class="aiev-credit">New AI Tinkerers events are added to your calendar automatically (checked about every 3 hours while Groundwork is open). Listings from <a href="https://www.seattleaievents.com" target="_blank" rel="noopener noreferrer">Seattle AI Events</a>. Confirm details with the organizer.</div>
       </div>
 
       <!-- AI Training tab (was the AI Learning Plan popup) -->
@@ -2885,9 +2885,6 @@ function loadMonthEvents() {
           'Live demos of AI running on robots, drones, wearables, sensors and other hardware. 6 to 9pm.\nWhere: Seattle, venue not published yet\n' + approval,
           'https://seattle.aitinkerers.org/p/ai-tinkerers-seattle-physical-ai-embodiment-perception-physics-action',
           'https://www.seattleaievents.com/events/ai-tinkerers-seattle-physical-ai-january-14th-sea-ai-100'],
-        [2027, 0, 19, 'aitink-women-in-ai-20270119', 'Women in AI builders 5p', 'AI Tinkerers Seattle: Women in AI Builders Track',
-          'Builders meetup with demos. 5 to 8pm: icebreaker from 5, demos 6 to 8.\nWhere: Lightspeed AI (venue shared with confirmed attendees)\n' + approval,
-          'https://seattle.aitinkerers.org/p/women-in-ai-builders-track-seattle-meetup-january-19th', null],
       ].forEach(([y, m, d, id, text, title, desc, url, feedUrl]) => {
         const dk = evDateKey(new Date(y, m, d));
         const list = monthEvents[dk] = monthEvents[dk] || [];
@@ -2895,6 +2892,15 @@ function loadMonthEvents() {
       });
       localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
       localStorage.setItem('gw-ai-tinkerers-1217', '1');
+    }
+    // one-time cleanup (2026-12-17): remove AI Tinkerers Women in AI track events
+    if(localStorage.getItem('gw-rm-women-in-ai-1217') !== '1') {
+      Object.keys(monthEvents).forEach(dk => {
+        monthEvents[dk] = monthEvents[dk].filter(e => !(e.kind === 'a' && /women in ai/i.test((e.title || '') + ' ' + (e.text || ''))));
+        if(!monthEvents[dk].length) delete monthEvents[dk];
+      });
+      localStorage.setItem(monthEventsKey(), JSON.stringify(monthEvents));
+      localStorage.setItem('gw-rm-women-in-ai-1217', '1');
     }
     // one-time cleanup (2026-12-13): remove all Providence Toastmasters events
     // (Spotlight Toastmasters, the plain "Toastmasters" entries, stays)
@@ -4165,7 +4171,8 @@ function aiEventCalendarEntry(item) {
 // Each event is added once. If you delete it from the calendar or remove it in the
 // AI Events tab, it stays off. To follow another organizer, add a rule here.
 const AI_AUTO_ADD_RULES = [
-  { label: 'AI Tinkerers', test: i => /aitinkerers\.org/i.test(i._event.official_url || '') || /ai tinkerers/i.test(i.title || '') },
+  { label: 'AI Tinkerers', test: i => (/aitinkerers\.org/i.test(i._event.official_url || '') || /ai tinkerers/i.test(i.title || ''))
+      && !/women in ai/i.test(i.title || '') },  // skip the Women in AI track
 ];
 const AI_AUTO_ADDED_KEY = 'gw-ai-auto-added-v1';
 function autoAddAIEvents(items) {
@@ -4191,13 +4198,22 @@ function autoAddAIEvents(items) {
   if(changed) try { localStorage.setItem(AI_AUTO_ADDED_KEY, JSON.stringify([...done])); } catch(e) {}
   return added;
 }
-// On open: check the feed (cached for 3 hours) and add any new matching events.
+// On open, and every 15 minutes while the page stays open: check the feed and add any
+// new matching events. The feed is only downloaded again once the 3-hour cache is
+// stale, so this re-checks roughly every 3 hours, and soon after the laptop wakes.
+const AI_AUTO_CHECK_MS = 15 * 60 * 1000;
 async function autoAddAIEventsOnOpen() {
   try {
     const items = await fetchAIEventItems(false);
-    if(!aiEventItems) aiEventItems = items;
+    aiEventItems = items;
     if(autoAddAIEvents(items)) { saveMonthEvents(); renderCalendar(); }
+    const tab = document.getElementById('tab-aievents');
+    if(tab && tab.style.display !== 'none') renderAIEvents();
   } catch(err) { console.warn('AI events auto-add skipped:', err); }
+}
+function startAIEventsAutoCheck() {
+  autoAddAIEventsOnOpen();
+  setInterval(autoAddAIEventsOnOpen, AI_AUTO_CHECK_MS);
 }
 
 function toggleAIEventInCalendar(item) {
@@ -4743,7 +4759,7 @@ function initApp() {
   renderAdhocTags();
   updateProgress();
   startDataSync();
-  autoAddAIEventsOnOpen();
+  startAIEventsAutoCheck();
 }
 
 if(checkAuth()) {
