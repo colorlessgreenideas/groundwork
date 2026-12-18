@@ -1737,7 +1737,7 @@ body {
           <label id="aiev-showhidden-wrap" style="display:none"><input type="checkbox" id="aiev-showhidden" onchange="renderAIEvents()" /> Show removed (<span id="aiev-hidden-count">0</span>)</label>
         </div>
         <div class="aiev-list" id="aiev-list"><div class="cd-empty">Loading…</div></div>
-        <div class="aiev-credit">Listings from <a href="https://www.seattleaievents.com" target="_blank" rel="noopener noreferrer">Seattle AI Events</a>. Confirm details with the organizer.</div>
+        <div class="aiev-credit">New AI Tinkerers events are added to your calendar automatically. Listings from <a href="https://www.seattleaievents.com" target="_blank" rel="noopener noreferrer">Seattle AI Events</a>. Confirm details with the organizer.</div>
       </div>
 
       <!-- AI Training tab (was the AI Learning Plan popup) -->
@@ -4107,22 +4107,29 @@ function toggleAIEventHidden(item) {
   renderAIEvents();
 }
 
-async function loadAIEvents(force) {
-  const list = document.getElementById('aiev-list');
-  if(!force && aiEventItems) return renderAIEvents();
+// Feed items, from the 3-hour cache unless force is set. Throws if the feed can't be read.
+async function fetchAIEventItems(force) {
   if(!force) {
     try {
       const c = JSON.parse(localStorage.getItem(AI_EVENTS_CACHE_KEY) || 'null');
-      if(c && Date.now() - c.at < AI_EVENTS_CACHE_MS && Array.isArray(c.items)) { aiEventItems = c.items; return renderAIEvents(); }
+      if(c && Date.now() - c.at < AI_EVENTS_CACHE_MS && Array.isArray(c.items)) return c.items;
     } catch(e) {}
   }
+  const res = await fetch(AI_EVENTS_FEED);
+  if(!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  const items = (data.items || []).filter(i => i && i._event && i._event.starts_at);
+  try { localStorage.setItem(AI_EVENTS_CACHE_KEY, JSON.stringify({ at: Date.now(), items })); } catch(e) {}
+  return items;
+}
+
+async function loadAIEvents(force) {
+  const list = document.getElementById('aiev-list');
+  if(!force && aiEventItems) return renderAIEvents();
   list.innerHTML = '<div class="cd-empty">Loading…</div>';
   try {
-    const res = await fetch(AI_EVENTS_FEED);
-    if(!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    aiEventItems = (data.items || []).filter(i => i && i._event && i._event.starts_at);
-    try { localStorage.setItem(AI_EVENTS_CACHE_KEY, JSON.stringify({ at: Date.now(), items: aiEventItems })); } catch(e) {}
+    aiEventItems = await fetchAIEventItems(force);
+    if(autoAddAIEvents(aiEventItems)) { saveMonthEvents(); renderCalendar(); }
     renderAIEvents();
   } catch(err) {
     console.error('AI events feed:', err);
@@ -4138,6 +4145,61 @@ function aiEventInCalendar(item) {
   return (monthEvents[aiEventDateKey(item)] || []).some(e => e.id === aiEventCalId(item));
 }
 
+function aiEventCalendarEntry(item) {
+  const e = item._event;
+  const time = e.display_schedule && e.time_status !== 'not-published' ? ' ' + e.display_schedule.split(' (')[0].replace(/ PT$/, '') : '';
+  const multi = e.ends_at && e.ends_at !== e.starts_at ? ` (through ${aiDateFromIso(e.ends_at).toLocaleDateString('en-US', { month:'short', day:'numeric' })})` : '';
+  const desc = [item.summary, e.location_name && 'Where: ' + e.location_name, e.cost_text, e.organizer_name && 'Organizer: ' + e.organizer_name]
+    .filter(Boolean).join('\n');
+  return {
+    id: aiEventCalId(item), kind: 'a', q: false,
+    text: item.title + time + multi,
+    title: item.title,
+    desc,
+    url: aiSafeUrl(e.official_url) || aiSafeUrl(e.registration_url),
+    feedUrl: aiSafeUrl(item.url),
+  };
+}
+
+// ── Auto-add: feed events from these organizers go onto the calendar by themselves ──
+// Each event is added once. If you delete it from the calendar or remove it in the
+// AI Events tab, it stays off. To follow another organizer, add a rule here.
+const AI_AUTO_ADD_RULES = [
+  { label: 'AI Tinkerers', test: i => /aitinkerers\.org/i.test(i._event.official_url || '') || /ai tinkerers/i.test(i.title || '') },
+];
+const AI_AUTO_ADDED_KEY = 'gw-ai-auto-added-v1';
+function autoAddAIEvents(items) {
+  let done;
+  try { done = new Set(JSON.parse(localStorage.getItem(AI_AUTO_ADDED_KEY) || '[]')); } catch(e) { done = new Set(); }
+  const today = new Date().toLocaleDateString('en-CA');
+  let added = 0, changed = false;
+  (items || []).forEach(item => {
+    const e = item._event;
+    const id = aiEventCalId(item);
+    if(done.has(id) || (e.ends_at || e.starts_at) < today || e.event_status === 'cancelled') return;
+    if(!AI_AUTO_ADD_RULES.some(r => r.test(item))) return;
+    done.add(id); changed = true;
+    if(aiHiddenIds.has(id)) return;
+    const dk = aiEventDateKey(item);
+    const entry = aiEventCalendarEntry(item);
+    const list = monthEvents[dk] = monthEvents[dk] || [];
+    // already there: added from the tab, or by hand with the same event page
+    if(list.some(x => x.id === id || (entry.url && x.url === entry.url))) return;
+    list.push(entry);
+    added++;
+  });
+  if(changed) try { localStorage.setItem(AI_AUTO_ADDED_KEY, JSON.stringify([...done])); } catch(e) {}
+  return added;
+}
+// On open: check the feed (cached for 3 hours) and add any new matching events.
+async function autoAddAIEventsOnOpen() {
+  try {
+    const items = await fetchAIEventItems(false);
+    if(!aiEventItems) aiEventItems = items;
+    if(autoAddAIEvents(items)) { saveMonthEvents(); renderCalendar(); }
+  } catch(err) { console.warn('AI events auto-add skipped:', err); }
+}
+
 function toggleAIEventInCalendar(item) {
   const dk = aiEventDateKey(item);
   const id = aiEventCalId(item);
@@ -4145,19 +4207,7 @@ function toggleAIEventInCalendar(item) {
     monthEvents[dk] = monthEvents[dk].filter(e => e.id !== id);
     if(!monthEvents[dk].length) delete monthEvents[dk];
   } else {
-    const e = item._event;
-    const time = e.display_schedule && e.time_status !== 'not-published' ? ' ' + e.display_schedule.split(' (')[0].replace(/ PT$/, '') : '';
-    const multi = e.ends_at && e.ends_at !== e.starts_at ? ` (through ${aiDateFromIso(e.ends_at).toLocaleDateString('en-US', { month:'short', day:'numeric' })})` : '';
-    const desc = [item.summary, e.location_name && 'Where: ' + e.location_name, e.cost_text, e.organizer_name && 'Organizer: ' + e.organizer_name]
-      .filter(Boolean).join('\n');
-    (monthEvents[dk] = monthEvents[dk] || []).push({
-      id, kind: 'a', q: false,
-      text: item.title + time + multi,
-      title: item.title,
-      desc,
-      url: aiSafeUrl(e.official_url) || aiSafeUrl(e.registration_url),
-      feedUrl: aiSafeUrl(item.url),
-    });
+    (monthEvents[dk] = monthEvents[dk] || []).push(aiEventCalendarEntry(item));
   }
   saveMonthEvents();
   renderCalendar();
@@ -4693,6 +4743,7 @@ function initApp() {
   renderAdhocTags();
   updateProgress();
   startDataSync();
+  autoAddAIEventsOnOpen();
 }
 
 if(checkAuth()) {
